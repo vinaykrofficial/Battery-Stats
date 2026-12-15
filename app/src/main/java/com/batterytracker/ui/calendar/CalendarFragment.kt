@@ -103,8 +103,10 @@ class CalendarFragment : Fragment() {
 
                         sharedCalendarViewModel.selectDate(dateStr)
 
-                        DayDetailBottomSheet.newInstance(dateStr)
-                            .show(parentFragmentManager, DayDetailBottomSheet.TAG)
+                        if (parentFragmentManager.findFragmentByTag(DayDetailBottomSheet.TAG) == null) {
+                            DayDetailBottomSheet.newInstance(dateStr)
+                                .show(parentFragmentManager, DayDetailBottomSheet.TAG)
+                        }
                     }
                 } else {
                     container.tvDay.background = null

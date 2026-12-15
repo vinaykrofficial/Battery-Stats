@@ -7,12 +7,12 @@ import android.view.ViewGroup
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.batterytracker.R
 import com.batterytracker.data.db.ChargeDatabase
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.databinding.BottomSheetDayDetailBinding
+import com.batterytracker.ui.MainActivity
 import com.batterytracker.ui.SharedCalendarViewModel
 import com.batterytracker.ui.home.SessionAdapter
 import com.batterytracker.utils.BatteryUtils
@@ -70,11 +70,8 @@ class DayDetailBottomSheet : BottomSheetDialogFragment() {
 
         binding.btnViewDayCurve.setOnClickListener {
             sharedCalendarViewModel.selectDate(date, null)
-            dismiss()
-            val navController = requireActivity().let {
-                androidx.navigation.Navigation.findNavController(it, R.id.nav_host_fragment)
-            }
-            navController.navigate(R.id.graphFragment)
+            (activity as? MainActivity)?.navigateToTab(R.id.graphFragment)
+            dismissAllowingStateLoss()
         }
 
         viewLifecycleOwner.lifecycleScope.launch {

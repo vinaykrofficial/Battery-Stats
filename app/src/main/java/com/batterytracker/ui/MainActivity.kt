@@ -5,10 +5,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.IdRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavController
+import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.ui.NavigationUI
 import androidx.navigation.ui.setupWithNavController
 import com.batterytracker.BuildConfig
 import com.batterytracker.R
@@ -24,6 +28,7 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private lateinit var navController: NavController
     private lateinit var updateController: UpdateUiController
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -50,13 +55,57 @@ class MainActivity : AppCompatActivity() {
 
         val navHostFragment = supportFragmentManager
             .findFragmentById(R.id.nav_host_fragment) as NavHostFragment
-        val navController = navHostFragment.navController
+        navController = navHostFragment.navController
 
-        binding.bottomNavigation.setupWithNavController(navController)
-
+        setupBottomNavigation()
         requestNotificationPermission()
         syncActiveChargingIfNeeded()
         checkForUpdatesOnLaunchOnce()
+    }
+
+    private fun setupBottomNavigation() {
+        binding.bottomNavigation.setupWithNavController(navController)
+
+        binding.bottomNavigation.setOnItemSelectedListener { item ->
+            val currentId = navController.currentDestination?.id
+            if (item.itemId == R.id.homeFragment) {
+                // Always return cleanly to the root Home destination
+                val popped = navController.popBackStack(R.id.homeFragment, false)
+                if (!popped && navController.currentDestination?.id != R.id.homeFragment) {
+                    val options = NavOptions.Builder()
+                        .setLaunchSingleTop(true)
+                        .setPopUpTo(navController.graph.startDestinationId, inclusive = true)
+                        .build()
+                    navController.navigate(R.id.homeFragment, null, options)
+                }
+                true
+            } else if (currentId == item.itemId) {
+                true
+            } else {
+                val handled = NavigationUI.onNavDestinationSelected(item, navController)
+                if (!handled || navController.currentDestination?.id != item.itemId) {
+                    val options = NavOptions.Builder()
+                        .setLaunchSingleTop(true)
+                        .setPopUpTo(R.id.homeFragment, inclusive = false, saveState = false)
+                        .build()
+                    navController.navigate(item.itemId, null, options)
+                }
+                true
+            }
+        }
+
+        binding.bottomNavigation.setOnItemReselectedListener { item ->
+            navController.popBackStack(item.itemId, false)
+        }
+    }
+
+    fun navigateToTab(@IdRes destinationId: Int) {
+        if (!::navController.isInitialized) return
+        if (binding.bottomNavigation.selectedItemId != destinationId) {
+            binding.bottomNavigation.selectedItemId = destinationId
+        } else {
+            navController.popBackStack(destinationId, false)
+        }
     }
 
     private fun checkForUpdatesOnLaunchOnce() {

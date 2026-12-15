@@ -15,7 +15,6 @@ import android.view.animation.DecelerateInterpolator
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -25,6 +24,7 @@ import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.databinding.FragmentHomeBinding
 import com.batterytracker.service.ChargingService
+import com.batterytracker.ui.MainActivity
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.ThemeManager
 import com.google.android.material.snackbar.Snackbar
@@ -68,10 +68,10 @@ class HomeFragment : Fragment() {
         binding.tvDate.text = BatteryUtils.formatHeaderDate()
 
         binding.btnQuickSettings.setOnClickListener {
-            findNavController().navigate(R.id.settingsFragment)
+            (activity as? MainActivity)?.navigateToTab(R.id.settingsFragment)
         }
         binding.tvSeeAll.setOnClickListener {
-            findNavController().navigate(R.id.calendarFragment)
+            (activity as? MainActivity)?.navigateToTab(R.id.calendarFragment)
         }
 
         setupRecyclerView()

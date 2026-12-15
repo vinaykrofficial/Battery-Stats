@@ -10,13 +10,13 @@ import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
-import androidx.navigation.fragment.findNavController
 import com.batterytracker.R
 import com.batterytracker.data.db.ChargeDatabase
 import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.db.ChargeTelemetryPoint
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.databinding.FragmentGraphBinding
+import com.batterytracker.ui.MainActivity
 import com.batterytracker.ui.SharedCalendarViewModel
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.ThemeManager
@@ -74,7 +74,7 @@ class GraphFragment : Fragment() {
 
     private fun setupCurveControls() {
         binding.btnSyncCalendar.setOnClickListener {
-            findNavController().navigate(R.id.calendarFragment)
+            (activity as? MainActivity)?.navigateToTab(R.id.calendarFragment)
         }
 
         binding.btnPrevCurveDay.setOnClickListener {
