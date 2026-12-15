@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.View
 import android.view.animation.LinearInterpolator
 import com.batterytracker.R
@@ -32,7 +33,8 @@ class BatteryFlowAnimationView @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
     private fun dp(v: Float): Float = v * density
-    private fun sp(v: Float): Float = v * resources.displayMetrics.scaledDensity
+    private fun sp(v: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
 
     private var greenColor = 0
     private var blueColor = 0
@@ -40,8 +42,21 @@ class BatteryFlowAnimationView @JvmOverloads constructor(
     private var redColor = 0
     private var cardSubtleColor = 0
     private var strokeColor = 0
-    private var textPrimary = 0
     private var textSecondary = 0
+
+    // Pre-allocated drawing objects (zero allocations in onDraw for smooth 120Hz+)
+    private val batteryBodyRect = RectF()
+    private val batteryNubRect = RectF()
+    private val batteryFillRect = RectF()
+    private val phoneRect = RectF()
+    private val phoneScreenRect = RectF()
+    private val boltPath = Path()
+
+    private var cachedGradient: LinearGradient? = null
+    private var cachedGradLeft = -1f
+    private var cachedGradRight = -1f
+    private var cachedGradStart = 0
+    private var cachedGradEnd = 0
 
     private val nodeBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val nodeStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -62,13 +77,6 @@ class BatteryFlowAnimationView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
-    private val pctPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = sp(10f)
-        textAlign = Paint.Align.CENTER
-        isFakeBoldText = true
-    }
-
-    private val boltPath = Path()
 
     init {
         refreshThemeColors()
@@ -81,11 +89,11 @@ class BatteryFlowAnimationView @JvmOverloads constructor(
         redColor = ThemeManager.resolveColor(context, R.attr.btAccentRed)
         cardSubtleColor = ThemeManager.resolveColor(context, R.attr.btBgCardSubtle)
         strokeColor = ThemeManager.resolveColor(context, R.attr.btStrokeSubtle)
-        textPrimary = ThemeManager.resolveColor(context, R.attr.btTextPrimary)
         textSecondary = ThemeManager.resolveColor(context, R.attr.btTextSecondary)
 
         nodeBgPaint.color = cardSubtleColor
         labelPaint.color = textSecondary
+        cachedGradient = null
     }
 
     fun updateScenario(
@@ -94,12 +102,14 @@ class BatteryFlowAnimationView @JvmOverloads constructor(
         watts: Float,
         plugLabel: String
     ) {
-        val speedChanged = isChargingState != isCharging ||
-            (watts >= 15f && currentDurationMs != 1100L) ||
-            (watts < 15f && currentDurationMs != 1800L)
+        val clampedPct = percent.coerceIn(0, 100)
+        val changed = isChargingState != isCharging ||
+            batteryPercent != clampedPct ||
+            sourceLabel != plugLabel ||
+            kotlin.math.abs(powerWatts - watts) >= 0.5f
 
         isChargingState = isCharging
-        batteryPercent = percent.coerceIn(0, 100)
+        batteryPercent = clampedPct
         powerWatts = watts
         sourceLabel = plugLabel
 
@@ -108,13 +118,15 @@ class BatteryFlowAnimationView @JvmOverloads constructor(
             isCharging -> 1500L
             else -> 2100L
         }
-        if (speedChanged || currentDurationMs != desiredDuration) {
+        if (currentDurationMs != desiredDuration) {
             currentDurationMs = desiredDuration
             if (isAttachedToWindow) {
                 restartAnimation()
             }
         }
-        invalidate()
+        if (changed) {
+            invalidate()
+        }
     }
 
     fun startAnimation() {
@@ -172,14 +184,12 @@ class BatteryFlowAnimationView @JvmOverloads constructor(
         }
         val secondaryAccent = if (isChargingState) blueColor else accent
 
-        // 1. Center flow conduit track
         val trackStart = leftX + dp(30f)
         val trackEnd = rightX - dp(30f)
         if (trackEnd > trackStart) {
             trackPaint.color = strokeColor
             canvas.drawLine(trackStart, cy, trackEnd, cy, trackPaint)
 
-            // Animated flowing energy particles (left -> right)
             val particleCount = if (isChargingState && powerWatts >= 15f) 4 else 3
             val span = trackEnd - trackStart
             for (i in 0 until particleCount) {
@@ -197,26 +207,21 @@ class BatteryFlowAnimationView @JvmOverloads constructor(
             }
         }
 
-        // 2. Left & Right Scenario Nodes
         val pulseAlpha = (45 + 45 * sin(phase * Math.PI * 2.0)).toInt().coerceIn(20, 100)
 
         if (isChargingState) {
-            // LEFT: Charger Source Node (Lightning Bolt)
             drawHaloCircle(canvas, leftX, cy, dp(24f), accent, pulseAlpha)
             drawLightningBolt(canvas, leftX, cy, dp(11f), accent)
             canvas.drawText(sourceLabel.uppercase(), leftX, cy + dp(38f), labelPaint)
 
-            // RIGHT: Charging Battery Node
             drawHaloCircle(canvas, rightX, cy, dp(24f), accent, pulseAlpha)
             drawBatteryIcon(canvas, rightX, cy, batteryPercent, accent, secondaryAccent, isCharging = true)
             canvas.drawText("$batteryPercent%", rightX, cy + dp(38f), labelPaint)
         } else {
-            // LEFT: Discharging Battery Node
             drawHaloCircle(canvas, leftX, cy, dp(24f), accent, pulseAlpha)
             drawBatteryIcon(canvas, leftX, cy, batteryPercent, accent, accent, isCharging = false)
             canvas.drawText("$batteryPercent%", leftX, cy + dp(38f), labelPaint)
 
-            // RIGHT: Phone / System Load Node
             drawHaloCircle(canvas, rightX, cy, dp(24f), accent, (pulseAlpha * 0.6f).toInt())
             drawPhoneNodeIcon(canvas, rightX, cy, accent)
             canvas.drawText("SYSTEM", rightX, cy + dp(38f), labelPaint)
@@ -259,19 +264,17 @@ class BatteryFlowAnimationView @JvmOverloads constructor(
     ) {
         val bw = dp(26f)
         val bh = dp(14f)
-        val body = RectF(cx - bw / 2f - dp(1f), cy - bh / 2f, cx + bw / 2f - dp(1f), cy + bh / 2f)
-        val nub = RectF(body.right, cy - dp(3f), body.right + dp(2.5f), cy + dp(3f))
+        batteryBodyRect.set(cx - bw / 2f - dp(1f), cy - bh / 2f, cx + bw / 2f - dp(1f), cy + bh / 2f)
+        batteryNubRect.set(batteryBodyRect.right, cy - dp(3f), batteryBodyRect.right + dp(2.5f), cy + dp(3f))
 
-        // Battery outline
         nodeStrokePaint.color = textSecondary
         nodeStrokePaint.alpha = 200
-        canvas.drawRoundRect(body, dp(3f), dp(3f), nodeStrokePaint)
+        canvas.drawRoundRect(batteryBodyRect, dp(3f), dp(3f), nodeStrokePaint)
         iconPaint.color = textSecondary
-        canvas.drawRoundRect(nub, dp(1f), dp(1f), iconPaint)
+        canvas.drawRoundRect(batteryNubRect, dp(1f), dp(1f), iconPaint)
 
-        // Dynamic fill width with subtle shimmer pulse when charging
         val inset = dp(2f)
-        val maxFillW = (body.width() - inset * 2f).coerceAtLeast(0f)
+        val maxFillW = (batteryBodyRect.width() - inset * 2f).coerceAtLeast(0f)
         val baseRatio = (percent / 100f).coerceIn(0.08f, 1f)
         val animatedRatio = if (isCharging) {
             val shimmer = (0.06f * sin(phase * Math.PI * 2.0)).toFloat()
@@ -279,33 +282,52 @@ class BatteryFlowAnimationView @JvmOverloads constructor(
         } else {
             baseRatio
         }
-        val fillRect = RectF(
-            body.left + inset,
-            body.top + inset,
-            body.left + inset + maxFillW * animatedRatio,
-            body.bottom - inset
+        val fillLeft = batteryBodyRect.left + inset
+        val fillRight = fillLeft + maxFillW * animatedRatio
+        batteryFillRect.set(
+            fillLeft,
+            batteryBodyRect.top + inset,
+            fillRight,
+            batteryBodyRect.bottom - inset
         )
 
-        batteryFillPaint.shader = LinearGradient(
-            fillRect.left, fillRect.top, fillRect.right, fillRect.bottom,
-            startColor, endColor, Shader.TileMode.CLAMP
-        )
-        canvas.drawRoundRect(fillRect, dp(2f), dp(2f), batteryFillPaint)
+        if (cachedGradient == null ||
+            cachedGradLeft != fillLeft ||
+            cachedGradRight != fillRight ||
+            cachedGradStart != startColor ||
+            cachedGradEnd != endColor
+        ) {
+            cachedGradLeft = fillLeft
+            cachedGradRight = fillRight
+            cachedGradStart = startColor
+            cachedGradEnd = endColor
+            cachedGradient = LinearGradient(
+                fillLeft, batteryFillRect.top, fillRight.coerceAtLeast(fillLeft + 1f), batteryFillRect.bottom,
+                startColor, endColor, Shader.TileMode.CLAMP
+            )
+        }
+        batteryFillPaint.shader = cachedGradient
+        canvas.drawRoundRect(batteryFillRect, dp(2f), dp(2f), batteryFillPaint)
         batteryFillPaint.shader = null
     }
 
     private fun drawPhoneNodeIcon(canvas: Canvas, cx: Float, cy: Float, accent: Int) {
         val pw = dp(14f)
         val ph = dp(22f)
-        val rect = RectF(cx - pw / 2f, cy - ph / 2f, cx + pw / 2f, cy + ph / 2f)
+        phoneRect.set(cx - pw / 2f, cy - ph / 2f, cx + pw / 2f, cy + ph / 2f)
         nodeStrokePaint.color = accent
         nodeStrokePaint.alpha = 230
-        canvas.drawRoundRect(rect, dp(3f), dp(3f), nodeStrokePaint)
+        canvas.drawRoundRect(phoneRect, dp(3f), dp(3f), nodeStrokePaint)
 
-        val screen = RectF(rect.left + dp(2.5f), rect.top + dp(3.5f), rect.right - dp(2.5f), rect.bottom - dp(3.5f))
+        phoneScreenRect.set(
+            phoneRect.left + dp(2.5f),
+            phoneRect.top + dp(3.5f),
+            phoneRect.right - dp(2.5f),
+            phoneRect.bottom - dp(3.5f)
+        )
         iconPaint.color = accent
         iconPaint.alpha = 90
-        canvas.drawRoundRect(screen, dp(1.5f), dp(1.5f), iconPaint)
+        canvas.drawRoundRect(phoneScreenRect, dp(1.5f), dp(1.5f), iconPaint)
         iconPaint.alpha = 255
     }
 }

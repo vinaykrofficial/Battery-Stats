@@ -13,6 +13,18 @@ import com.batterytracker.utils.ThemeManager
 
 class SessionAdapter : ListAdapter<ChargeSession, SessionAdapter.SessionViewHolder>(DiffCallback()) {
 
+    private var liveBatteryPercent: Int = -1
+
+    fun updateLivePercent(percent: Int) {
+        if (percent != liveBatteryPercent) {
+            liveBatteryPercent = percent
+            val activeIndex = currentList.indexOfFirst { it.endTime == null }
+            if (activeIndex >= 0) {
+                notifyItemChanged(activeIndex)
+            }
+        }
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SessionViewHolder {
         val binding = ItemChargeSessionBinding.inflate(
             LayoutInflater.from(parent.context),
@@ -47,7 +59,7 @@ class SessionAdapter : ListAdapter<ChargeSession, SessionAdapter.SessionViewHold
                 binding.tvGain.setTextColor(ThemeManager.resolveColor(context, R.attr.btAccentGreen))
                 binding.vIndicator.setBackgroundResource(R.drawable.bg_session_start_indicator)
             } else {
-                val currentPct = BatteryUtils.getCurrentBatteryPercent(context)
+                val currentPct = if (liveBatteryPercent >= 0) liveBatteryPercent else session.startPercent
                 val gain = (currentPct - session.startPercent).coerceAtLeast(0)
                 binding.tvTimeRange.text = "${BatteryUtils.formatTime(session.startTime)} → Charging"
                 binding.tvDuration.text = BatteryUtils.formatDuration(session.startTime, System.currentTimeMillis())

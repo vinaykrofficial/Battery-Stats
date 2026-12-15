@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.IdRes
 import androidx.appcompat.app.AppCompatActivity
@@ -46,6 +47,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        enableHighRefreshRate()
 
         updateController = UpdateUiController(
             context = this,
@@ -105,6 +107,24 @@ class MainActivity : AppCompatActivity() {
             binding.bottomNavigation.selectedItemId = destinationId
         } else {
             navController.popBackStack(destinationId, false)
+        }
+    }
+
+    private fun enableHighRefreshRate() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val currentDisplay: Display = display ?: return
+            val activeMode = currentDisplay.mode ?: return
+            val highestMode = currentDisplay.supportedModes
+                .filter {
+                    it.physicalWidth == activeMode.physicalWidth &&
+                        it.physicalHeight == activeMode.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate }
+            if (highestMode != null && highestMode.modeId != activeMode.modeId) {
+                window.attributes = window.attributes.apply {
+                    preferredDisplayModeId = highestMode.modeId
+                }
+            }
         }
     }
 

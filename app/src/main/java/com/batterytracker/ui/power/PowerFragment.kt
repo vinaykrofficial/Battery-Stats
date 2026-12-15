@@ -15,20 +15,36 @@ import androidx.lifecycle.lifecycleScope
 import com.batterytracker.R
 import com.batterytracker.databinding.FragmentPowerBinding
 import com.batterytracker.utils.ChargingTechDetector
+import com.batterytracker.utils.ChargingTechResult
+import com.batterytracker.utils.LivePowerTelemetry
+import com.batterytracker.utils.SupportedTechItem
 import com.batterytracker.utils.ThemeManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 class PowerFragment : Fragment() {
+
+    private data class TechRowHolder(
+        val key: String,
+        val root: View,
+        val dot: View,
+        val nameView: TextView,
+        val badgeView: TextView
+    )
 
     private var _binding: FragmentPowerBinding? = null
     private val binding get() = _binding!!
 
     private var receiverRegistered = false
     private var pollingJob: Job? = null
+    private val deviceHardware by lazy { ChargingTechDetector.getDeviceHardwareInfo() }
+    private val techRowHolders = mutableListOf<TechRowHolder>()
+    private var lastActiveProtocolKey: String? = null
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -48,6 +64,7 @@ class PowerFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         bindDeviceHardware()
+        buildSupportedTechRowsOnce(ChargingTechDetector.getSupportedTechnologies(deviceHardware, "none"))
         refreshDashboard(null)
     }
 
@@ -84,27 +101,41 @@ class PowerFragment : Fragment() {
         pollingJob?.cancel()
         pollingJob = viewLifecycleOwner.lifecycleScope.launch {
             while (isActive) {
-                refreshDashboard(null)
                 delay(1_500L)
+                val appCtx = context?.applicationContext ?: continue
+                val snapshot = withContext(Dispatchers.Default) {
+                    val telemetry = ChargingTechDetector.readLiveTelemetry(appCtx, null)
+                    val tech = ChargingTechDetector.detectActiveProtocol(telemetry, deviceHardware)
+                    telemetry to tech
+                }
+                if (_binding != null && isAdded) {
+                    applyDashboardState(snapshot.first, snapshot.second)
+                }
             }
         }
     }
 
     private fun bindDeviceHardware() {
-        val hw = ChargingTechDetector.getDeviceHardwareInfo()
-        binding.tvPhoneBrand.text = "${hw.manufacturer} (${hw.brand})"
-        binding.tvPhoneModel.text = hw.model
-        binding.tvPhoneSoc.text = "${hw.socModel} (${hw.hardware})"
-        binding.tvPhoneOs.text = hw.androidVersion
+        binding.tvPhoneBrand.text = "${deviceHardware.manufacturer} (${deviceHardware.brand})"
+        binding.tvPhoneModel.text = deviceHardware.model
+        binding.tvPhoneSoc.text = "${deviceHardware.socModel} (${deviceHardware.hardware})"
+        binding.tvPhoneOs.text = deviceHardware.androidVersion
     }
 
     private fun refreshDashboard(batteryIntent: Intent?) {
         if (_binding == null) return
         val ctx = requireContext()
         val telemetry = ChargingTechDetector.readLiveTelemetry(ctx, batteryIntent)
-        val device = ChargingTechDetector.getDeviceHardwareInfo()
-        val techResult = ChargingTechDetector.detectActiveProtocol(telemetry, device)
-        val supported = ChargingTechDetector.getSupportedTechnologies(device, techResult.protocolKey)
+        val techResult = ChargingTechDetector.detectActiveProtocol(telemetry, deviceHardware)
+        applyDashboardState(telemetry, techResult)
+    }
+
+    private fun applyDashboardState(
+        telemetry: LivePowerTelemetry,
+        techResult: ChargingTechResult
+    ) {
+        if (_binding == null) return
+        val ctx = requireContext()
 
         binding.tvLivePlugPill.text = "${telemetry.plugLabel} • ${telemetry.batteryPercent}%"
         binding.tvProtocolName.text = techResult.protocolName
@@ -157,16 +188,14 @@ class PowerFragment : Fragment() {
         binding.tvBatteryMetaStrip.text =
             "Tech: ${telemetry.batteryTechnology} • Health: ${telemetry.healthLabel}$negotiatedPart"
 
-        renderSupportedTechnologies(supported)
+        updateActiveTechHighlight(techResult.protocolKey)
     }
 
-    private fun renderSupportedTechnologies(items: List<com.batterytracker.utils.SupportedTechItem>) {
+    private fun buildSupportedTechRowsOnce(items: List<SupportedTechItem>) {
         val container = binding.llSupportedTechs
         container.removeAllViews()
+        techRowHolders.clear()
         val inflater = LayoutInflater.from(requireContext())
-        val ctx = requireContext()
-        val green = ThemeManager.resolveColor(ctx, R.attr.btAccentGreen)
-        val hint = ThemeManager.resolveColor(ctx, R.attr.btTextHint)
 
         items.forEach { item ->
             val row = inflater.inflate(R.layout.item_supported_tech, container, false)
@@ -177,23 +206,42 @@ class PowerFragment : Fragment() {
 
             tvName.text = item.name
             tvSpec.text = item.spec
-            if (item.isActive) {
-                row.setBackgroundResource(R.drawable.bg_tech_item_active)
-                dot.background.setTint(green)
-                tvName.setTextColor(green)
-                tvBadge.visibility = View.VISIBLE
-            } else {
-                row.setBackgroundResource(R.drawable.bg_tech_item_inactive)
-                dot.background.setTint(hint)
-                tvBadge.visibility = View.GONE
-            }
             container.addView(row)
+            techRowHolders += TechRowHolder(item.key, row, dot, tvName, tvBadge)
+        }
+        lastActiveProtocolKey = null
+    }
+
+    private fun updateActiveTechHighlight(activeKey: String) {
+        if (lastActiveProtocolKey == activeKey) return
+        lastActiveProtocolKey = activeKey
+
+        val ctx = requireContext()
+        val green = ThemeManager.resolveColor(ctx, R.attr.btAccentGreen)
+        val textPrimary = ThemeManager.resolveColor(ctx, R.attr.btTextPrimary)
+        val hint = ThemeManager.resolveColor(ctx, R.attr.btTextHint)
+
+        techRowHolders.forEach { holder ->
+            val isActive = holder.key == activeKey
+            if (isActive) {
+                holder.root.setBackgroundResource(R.drawable.bg_tech_item_active)
+                holder.dot.background.setTint(green)
+                holder.nameView.setTextColor(green)
+                holder.badgeView.visibility = View.VISIBLE
+            } else {
+                holder.root.setBackgroundResource(R.drawable.bg_tech_item_inactive)
+                holder.dot.background.setTint(hint)
+                holder.nameView.setTextColor(textPrimary)
+                holder.badgeView.visibility = View.GONE
+            }
         }
     }
 
     override fun onDestroyView() {
         pollingJob?.cancel()
         pollingJob = null
+        techRowHolders.clear()
+        lastActiveProtocolKey = null
         super.onDestroyView()
         _binding = null
     }

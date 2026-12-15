@@ -200,10 +200,11 @@
 
                         <View
                             android:id="@+id/v_progress_fill"
-                            android:layout_width="0dp"
+                            android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:layout_gravity="start"
-                            android:background="@drawable/bg_progress_fill" />
+                            android:background="@drawable/bg_progress_fill"
+                            android:scaleX="0" />
                     </FrameLayout>
 
                     <!-- Live Session Telemetry Row -->

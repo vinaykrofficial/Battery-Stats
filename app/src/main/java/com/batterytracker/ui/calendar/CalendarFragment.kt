@@ -141,8 +141,10 @@ class CalendarFragment : Fragment() {
 
     private fun observeData() {
         viewModel.datesWithSessions.observe(viewLifecycleOwner) { dates ->
-            datesWithData = dates
-            binding.calendarView.notifyCalendarChanged()
+            if (datesWithData != dates) {
+                datesWithData = dates
+                binding.calendarView.notifyCalendarChanged()
+            }
         }
 
         sharedCalendarViewModel.syncedDate.observe(viewLifecycleOwner) { synced ->

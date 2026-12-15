@@ -40,10 +40,13 @@ class HomeFragment : Fragment() {
     }
 
     private lateinit var sessionAdapter: SessionAdapter
-    private var displayedPercent: Int = 0
+    private var displayedPercent: Int = -1
+    private var lastIsCharging: Boolean? = null
+    private var lastPlugged: Int = -1
     private var currentActiveSession: ChargeSession? = null
     private var dotPulseAnimator: ObjectAnimator? = null
     private var boltPulseAnimator: ObjectAnimator? = null
+    private var percentAnimator: ValueAnimator? = null
     private var batteryReceiverRegistered = false
 
     private val batteryReceiver = object : BroadcastReceiver() {
@@ -133,27 +136,35 @@ class HomeFragment : Fragment() {
             ChargingService.start(requireContext(), forceNew = false)
         }
 
-        animateBatteryPercent(displayedPercent, batteryPct)
-        displayedPercent = batteryPct
-        animateProgressBar(batteryPct)
+        if (batteryPct != displayedPercent) {
+            val startPct = if (displayedPercent >= 0) displayedPercent else batteryPct
+            animateBatteryPercent(startPct, batteryPct)
+            animateProgressBar(batteryPct)
+            displayedPercent = batteryPct
+            sessionAdapter.updateLivePercent(batteryPct)
+        }
 
-        val ctx = requireContext()
-        if (isCharging) {
-            val source = when (plugged) {
-                BatteryManager.BATTERY_PLUGGED_AC -> "AC"
-                BatteryManager.BATTERY_PLUGGED_USB -> "USB"
-                BatteryManager.BATTERY_PLUGGED_WIRELESS -> "WIRELESS"
-                else -> "POWER"
+        if (lastIsCharging != isCharging || lastPlugged != plugged) {
+            lastIsCharging = isCharging
+            lastPlugged = plugged
+            val ctx = requireContext()
+            if (isCharging) {
+                val source = when (plugged) {
+                    BatteryManager.BATTERY_PLUGGED_AC -> "AC"
+                    BatteryManager.BATTERY_PLUGGED_USB -> "USB"
+                    BatteryManager.BATTERY_PLUGGED_WIRELESS -> "WIRELESS"
+                    else -> "POWER"
+                }
+                binding.tvChargingLabel.text = "CHARGING • $source"
+                binding.tvChargingLabel.setTextColor(ThemeManager.resolveColor(ctx, R.attr.btAccentGreen))
+                binding.vStatusDot.background.setTint(ThemeManager.resolveColor(ctx, R.attr.btAccentGreen))
+                startPulseAnimations()
+            } else {
+                binding.tvChargingLabel.text = getString(R.string.not_charging)
+                binding.tvChargingLabel.setTextColor(ThemeManager.resolveColor(ctx, R.attr.btTextSecondary))
+                binding.vStatusDot.background.setTint(ThemeManager.resolveColor(ctx, R.attr.btTextHint))
+                stopPulseAnimations()
             }
-            binding.tvChargingLabel.text = "CHARGING • $source"
-            binding.tvChargingLabel.setTextColor(ThemeManager.resolveColor(ctx, R.attr.btAccentGreen))
-            binding.vStatusDot.background.setTint(ThemeManager.resolveColor(ctx, R.attr.btAccentGreen))
-            startPulseAnimations()
-        } else {
-            binding.tvChargingLabel.text = getString(R.string.not_charging)
-            binding.tvChargingLabel.setTextColor(ThemeManager.resolveColor(ctx, R.attr.btTextSecondary))
-            binding.vStatusDot.background.setTint(ThemeManager.resolveColor(ctx, R.attr.btTextHint))
-            stopPulseAnimations()
         }
 
         updateActiveSessionTelemetry(batteryPct, isCharging)
@@ -161,7 +172,7 @@ class HomeFragment : Fragment() {
 
     private fun updateActiveSessionTelemetry(currentPct: Int, isCharging: Boolean) {
         val active = currentActiveSession
-        if (active != null && isCharging) {
+        if (active != null && isCharging && currentPct >= 0) {
             binding.tvChargingSince.visibility = View.VISIBLE
             binding.tvChargingSince.text = "Since ${BatteryUtils.formatTime(active.startTime)}"
             binding.tvSessionStartPct.text = "${active.startPercent}%"
@@ -178,12 +189,13 @@ class HomeFragment : Fragment() {
     }
 
     private fun animateBatteryPercent(from: Int, to: Int) {
+        percentAnimator?.cancel()
         if (from == to) {
             binding.tvBatteryPercent.text = to.toString()
             return
         }
-        ValueAnimator.ofInt(from, to).apply {
-            duration = 650
+        percentAnimator = ValueAnimator.ofInt(from, to).apply {
+            duration = 450
             interpolator = DecelerateInterpolator()
             addUpdateListener { anim ->
                 _binding?.tvBatteryPercent?.text = anim.animatedValue.toString()
@@ -193,22 +205,15 @@ class HomeFragment : Fragment() {
     }
 
     private fun animateProgressBar(percent: Int) {
-        val track = binding.flProgressTrack
         val fill = binding.vProgressFill
-        track.post {
-            if (_binding == null || track.width == 0) return@post
-            val targetWidth = (track.width * percent.coerceIn(0, 100)) / 100
-            ValueAnimator.ofInt(fill.width, targetWidth).apply {
-                duration = 750
-                interpolator = DecelerateInterpolator(2f)
-                addUpdateListener { anim ->
-                    val lp = fill.layoutParams
-                    lp.width = anim.animatedValue as Int
-                    fill.layoutParams = lp
-                }
-                start()
-            }
-        }
+        val targetScale = (percent.coerceIn(0, 100) / 100f)
+        fill.pivotX = 0f
+        fill.animate().cancel()
+        fill.animate()
+            .scaleX(targetScale)
+            .setDuration(450)
+            .setInterpolator(DecelerateInterpolator(2f))
+            .start()
     }
 
     private fun startPulseAnimations() {
@@ -241,6 +246,7 @@ class HomeFragment : Fragment() {
         binding.rvSessions.apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = sessionAdapter
+            setItemViewCacheSize(10)
         }
     }
 
@@ -276,7 +282,7 @@ class HomeFragment : Fragment() {
             currentActiveSession = sessions.firstOrNull { it.endTime == null }
             binding.llEmpty.visibility = if (sessions.isEmpty()) View.VISIBLE else View.GONE
             binding.rvSessions.visibility = if (sessions.isEmpty()) View.GONE else View.VISIBLE
-            updateActiveSessionTelemetry(displayedPercent, BatteryUtils.isCharging(requireContext()))
+            updateActiveSessionTelemetry(displayedPercent, lastIsCharging == true)
         }
 
         viewModel.todayCount.observe(viewLifecycleOwner) { count ->
@@ -294,6 +300,8 @@ class HomeFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        percentAnimator?.cancel()
+        percentAnimator = null
         stopPulseAnimations()
         super.onDestroyView()
         _binding = null

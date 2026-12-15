@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
@@ -47,9 +48,13 @@ class ChargingTimelineView @JvmOverloads constructor(
 
     var onSegmentSelected: ((TimelineSegment) -> Unit)? = null
 
+    private val reusableTrackRect = RectF()
+    private val reusableBarRect = RectF()
+
     private val density = resources.displayMetrics.density
     private fun dp(value: Float): Float = value * density
-    private fun sp(value: Float): Float = value * resources.displayMetrics.scaledDensity
+    private fun sp(value: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, resources.displayMetrics)
 
     private val rowHeight = dp(32f)
     private val topPadding = dp(10f)
@@ -222,13 +227,13 @@ class ChargingTimelineView @JvmOverloads constructor(
             canvas.drawText(row.label, paddingLeft.toFloat(), textBaseline, labelPaint)
 
             // Full 24h subtle track behind bars
-            val trackRect = RectF(
+            reusableTrackRect.set(
                 chartLeft,
                 centerY - barHeight / 2f,
                 chartRight,
                 centerY + barHeight / 2f
             )
-            canvas.drawRoundRect(trackRect, radius, radius, trackPaint)
+            canvas.drawRoundRect(reusableTrackRect, radius, radius, trackPaint)
 
             // Session segments
             row.segments.forEach { seg ->
@@ -237,7 +242,7 @@ class ChargingTimelineView @JvmOverloads constructor(
                 val targetWidth = max(rawEnd - rawStart, minBarPx)
                 val animatedEnd = min(chartRight, rawStart + targetWidth * animProgress)
 
-                val rect = RectF(
+                reusableBarRect.set(
                     rawStart,
                     centerY - barHeight / 2f,
                     max(rawStart + minBarPx * animProgress, animatedEnd),
@@ -246,27 +251,27 @@ class ChargingTimelineView @JvmOverloads constructor(
 
                 barPaint.shader = if (seg.isActive) {
                     LinearGradient(
-                        rect.left, rect.top, rect.right, rect.bottom,
+                        reusableBarRect.left, reusableBarRect.top, reusableBarRect.right, reusableBarRect.bottom,
                         amberColor, greenColor, Shader.TileMode.CLAMP
                     )
                 } else {
                     LinearGradient(
-                        rect.left, rect.top, rect.right, rect.bottom,
+                        reusableBarRect.left, reusableBarRect.top, reusableBarRect.right, reusableBarRect.bottom,
                         greenColor, blueColor, Shader.TileMode.CLAMP
                     )
                 }
-                canvas.drawRoundRect(rect, radius, radius, barPaint)
+                canvas.drawRoundRect(reusableBarRect, radius, radius, barPaint)
                 barPaint.shader = null
 
                 if (selectedSessionId == seg.session.id) {
-                    canvas.drawRoundRect(rect, radius, radius, selectedStrokePaint)
+                    canvas.drawRoundRect(reusableBarRect, radius, radius, selectedStrokePaint)
                 }
 
                 // Expand hit target vertically for comfortable touch
                 val touchRect = RectF(
-                    rect.left - dp(6f),
+                    reusableBarRect.left - dp(6f),
                     centerY - rowHeight / 2f,
-                    rect.right + dp(6f),
+                    reusableBarRect.right + dp(6f),
                     centerY + rowHeight / 2f
                 )
                 hitRects.add(touchRect to seg)

@@ -52,6 +52,7 @@ class GraphFragment : Fragment() {
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private var currentCurvePoints: List<ChargeTelemetryPoint> = emptyList()
+    private var lastChipRenderKey: String? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -316,6 +317,10 @@ class GraphFragment : Fragment() {
         sessions: List<ChargeSession>,
         selectedSessionId: Long?
     ) {
+        val renderKey = "$date|$selectedSessionId|${sessions.joinToString(",") { "${it.id}:${it.endPercent}" }}"
+        if (renderKey == lastChipRenderKey) return
+        lastChipRenderKey = renderKey
+
         val container = binding.llCurveSessionChips
         container.removeAllViews()
         if (sessions.isEmpty()) {
@@ -415,7 +420,7 @@ class GraphFragment : Fragment() {
 
         binding.chartCurve.apply {
             data = LineData(currentSet, voltageSet)
-            animateX(550, Easing.EaseInOutQuart)
+            animateX(320, Easing.EaseOutCubic)
             invalidate()
         }
     }
@@ -456,12 +461,13 @@ class GraphFragment : Fragment() {
             data = BarData(dataSet).apply {
                 barWidth = if (days <= 7) 0.55f else 0.7f
             }
-            animateY(650, Easing.EaseInOutQuart)
+            animateY(360, Easing.EaseOutCubic)
             invalidate()
         }
     }
 
     override fun onDestroyView() {
+        lastChipRenderKey = null
         super.onDestroyView()
         _binding = null
     }
