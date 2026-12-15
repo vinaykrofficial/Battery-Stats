@@ -53,6 +53,7 @@ class PowerFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        binding.batteryFlowView.startAnimation()
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         ContextCompat.registerReceiver(
             requireContext(),
@@ -67,6 +68,7 @@ class PowerFragment : Fragment() {
 
     override fun onPause() {
         super.onPause()
+        binding.batteryFlowView.stopAnimation()
         pollingJob?.cancel()
         pollingJob = null
         if (receiverRegistered) {
@@ -110,8 +112,37 @@ class PowerFragment : Fragment() {
         binding.tvProtocolConfidence.text = techResult.confidenceNote
 
         val green = ThemeManager.resolveColor(ctx, R.attr.btAccentGreen)
+        val amber = ThemeManager.resolveColor(ctx, R.attr.btAccentAmber)
+        val red = ThemeManager.resolveColor(ctx, R.attr.btAccentRed)
         val hint = ThemeManager.resolveColor(ctx, R.attr.btTextHint)
         binding.vProtocolDot.background.setTint(if (telemetry.isCharging) green else hint)
+
+        binding.batteryFlowView.updateScenario(
+            isCharging = telemetry.isCharging,
+            percent = telemetry.batteryPercent,
+            watts = telemetry.powerWatts,
+            plugLabel = telemetry.plugLabel
+        )
+        if (telemetry.isCharging) {
+            binding.tvFlowStatusLabel.text = "CHARGING IN • ${telemetry.plugLabel.uppercase()}"
+            binding.tvFlowStatusLabel.setTextColor(green)
+            binding.tvFlowRate.text = String.format(
+                Locale.getDefault(),
+                "+%.1f W • %d mA",
+                telemetry.powerWatts,
+                telemetry.currentMa
+            )
+        } else {
+            val drainColor = if (telemetry.batteryPercent <= 20) red else amber
+            binding.tvFlowStatusLabel.text = "DISCHARGING • SYSTEM LOAD"
+            binding.tvFlowStatusLabel.setTextColor(drainColor)
+            binding.tvFlowRate.text = String.format(
+                Locale.getDefault(),
+                "-%.1f W • %d mA",
+                telemetry.powerWatts,
+                telemetry.currentMa
+            )
+        }
 
         binding.tvLiveCurrent.text = "${telemetry.currentMa} mA"
         binding.tvAvgCurrent.text = "avg ${telemetry.avgCurrentMa} mA"
