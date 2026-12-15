@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.view.LayoutInflater
 import androidx.activity.result.ActivityResultLauncher
 import androidx.lifecycle.LifecycleCoroutineScope
+import com.batterytracker.databinding.DialogUpdateAvailableBinding
 import com.batterytracker.databinding.DialogUpdateProgressBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
@@ -35,15 +36,22 @@ class UpdateUiController(
 
     fun showUpdateAvailableDialog(release: ReleaseInfo) {
         val sizeStr = if (release.apkSizeBytes > 0L) {
-            " (${AppUpdateManager.formatBytesMb(release.apkSizeBytes)})"
+            " • ${AppUpdateManager.formatBytesMb(release.apkSizeBytes)}"
         } else ""
-        val notes = release.releaseNotes.ifBlank {
-            "A new version of BatteryTracker is ready to download and install."
-        }
+        val indentPx = (16 * context.resources.displayMetrics.density).toInt()
+        val formattedNotes = ReleaseNotesFormatter.formatToSpannable(
+            release.releaseNotes,
+            bulletIndentPx = indentPx
+        )
+
+        val dialogBinding = DialogUpdateAvailableBinding.inflate(LayoutInflater.from(context))
+        dialogBinding.tvReleaseBadge.text = "v${release.versionName}"
+        dialogBinding.tvReleaseApkMeta.text = "${release.apkName}$sizeStr"
+        dialogBinding.tvReleaseNotes.text = formattedNotes
 
         MaterialAlertDialogBuilder(context)
-            .setTitle("Update Available • v${release.versionName}")
-            .setMessage("$notes\n\nPackage: ${release.apkName}$sizeStr")
+            .setTitle("Update Available")
+            .setView(dialogBinding.root)
             .setNegativeButton("Later", null)
             .setPositiveButton("Download & Upgrade") { _, _ ->
                 startInAppDownloadAndInstall(release)
