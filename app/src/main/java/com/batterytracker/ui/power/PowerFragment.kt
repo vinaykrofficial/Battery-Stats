@@ -147,12 +147,12 @@ class PowerFragment : Fragment() {
             tvName.text = item.name
             tvSpec.text = item.spec
             if (item.isActive) {
-                row.setBackgroundResource(R.drawable.bg_chip_active)
+                row.setBackgroundResource(R.drawable.bg_tech_item_active)
                 dot.background.setTint(green)
                 tvName.setTextColor(green)
                 tvBadge.visibility = View.VISIBLE
             } else {
-                row.setBackgroundResource(R.drawable.bg_chip_inactive)
+                row.setBackgroundResource(R.drawable.bg_tech_item_inactive)
                 dot.background.setTint(hint)
                 tvBadge.visibility = View.GONE
             }
