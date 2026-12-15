@@ -6,11 +6,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import com.batterytracker.R
 import com.batterytracker.data.db.ChargeDatabase
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.databinding.FragmentCalendarBinding
+import com.batterytracker.ui.SharedCalendarViewModel
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.ThemeManager
 import com.kizitonwose.calendar.core.CalendarDay
@@ -26,6 +28,8 @@ class CalendarFragment : Fragment() {
 
     private var _binding: FragmentCalendarBinding? = null
     private val binding get() = _binding!!
+
+    private val sharedCalendarViewModel: SharedCalendarViewModel by activityViewModels()
 
     private val viewModel: CalendarViewModel by viewModels {
         val db = ChargeDatabase.getInstance(requireContext())
@@ -97,6 +101,8 @@ class CalendarFragment : Fragment() {
                         oldDate?.let { binding.calendarView.notifyDateChanged(it) }
                         binding.calendarView.notifyDateChanged(data.date)
 
+                        sharedCalendarViewModel.selectDate(dateStr)
+
                         DayDetailBottomSheet.newInstance(dateStr)
                             .show(parentFragmentManager, DayDetailBottomSheet.TAG)
                     }
@@ -135,6 +141,17 @@ class CalendarFragment : Fragment() {
         viewModel.datesWithSessions.observe(viewLifecycleOwner) { dates ->
             datesWithData = dates
             binding.calendarView.notifyCalendarChanged()
+        }
+
+        sharedCalendarViewModel.syncedDate.observe(viewLifecycleOwner) { synced ->
+            runCatching { LocalDate.parse(synced, dateFormatter) }.getOrNull()?.let { parsed ->
+                if (selectedDate != parsed) {
+                    val old = selectedDate
+                    selectedDate = parsed
+                    old?.let { binding.calendarView.notifyDateChanged(it) }
+                    binding.calendarView.notifyDateChanged(parsed)
+                }
+            }
         }
 
         viewModel.visibleMonth.observe(viewLifecycleOwner) { month ->

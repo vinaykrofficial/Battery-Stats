@@ -5,22 +5,37 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
+import androidx.navigation.fragment.findNavController
 import com.batterytracker.R
 import com.batterytracker.data.db.ChargeDatabase
+import com.batterytracker.data.db.ChargeSession
+import com.batterytracker.data.db.ChargeTelemetryPoint
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.databinding.FragmentGraphBinding
+import com.batterytracker.ui.SharedCalendarViewModel
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.ThemeManager
 import com.github.mikephil.charting.animation.Easing
+import com.github.mikephil.charting.components.Legend
 import com.github.mikephil.charting.components.XAxis
+import com.github.mikephil.charting.components.YAxis
 import com.github.mikephil.charting.data.BarData
 import com.github.mikephil.charting.data.BarDataSet
 import com.github.mikephil.charting.data.BarEntry
+import com.github.mikephil.charting.data.Entry
+import com.github.mikephil.charting.data.LineData
+import com.github.mikephil.charting.data.LineDataSet
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import com.github.mikephil.charting.formatter.ValueFormatter
+import com.github.mikephil.charting.highlight.Highlight
+import com.github.mikephil.charting.listener.OnChartValueSelectedListener
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 class GraphFragment : Fragment() {
@@ -28,10 +43,15 @@ class GraphFragment : Fragment() {
     private var _binding: FragmentGraphBinding? = null
     private val binding get() = _binding!!
 
+    private val sharedCalendarViewModel: SharedCalendarViewModel by activityViewModels()
+
     private val viewModel: GraphViewModel by viewModels {
         val db = ChargeDatabase.getInstance(requireContext())
-        GraphViewModelFactory(ChargeRepository(db.chargeSessionDao()))
+        GraphViewModelFactory(ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao()))
     }
+
+    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    private var currentCurvePoints: List<ChargeTelemetryPoint> = emptyList()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -44,10 +64,125 @@ class GraphFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        setupCurveControls()
+        setupCurveChart()
         setupRangeChips()
         setupDailyChart()
         setupTimelineListener()
         observeData()
+    }
+
+    private fun setupCurveControls() {
+        binding.btnSyncCalendar.setOnClickListener {
+            findNavController().navigate(R.id.calendarFragment)
+        }
+
+        binding.btnPrevCurveDay.setOnClickListener {
+            shiftSyncedDate(-1)
+        }
+
+        binding.btnNextCurveDay.setOnClickListener {
+            shiftSyncedDate(1)
+        }
+    }
+
+    private fun shiftSyncedDate(deltaDays: Long) {
+        val current = sharedCalendarViewModel.syncedDate.value ?: BatteryUtils.todayDateString()
+        val parsed = runCatching { LocalDate.parse(current, dateFormatter) }.getOrNull() ?: LocalDate.now()
+        val next = parsed.plusDays(deltaDays)
+        if (!next.isAfter(LocalDate.now())) {
+            sharedCalendarViewModel.selectDate(next.format(dateFormatter), null)
+        }
+    }
+
+    private fun setupCurveChart() {
+        val ctx = requireContext()
+        val secondaryColor = ThemeManager.resolveColor(ctx, R.attr.btTextSecondary)
+        val greenColor = ThemeManager.resolveColor(ctx, R.attr.btAccentGreen)
+        val blueColor = ThemeManager.resolveColor(ctx, R.attr.btAccentBlue)
+        val gridColor = ThemeManager.resolveColor(ctx, R.attr.btChartGrid)
+
+        binding.chartCurve.apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            description.isEnabled = false
+            setTouchEnabled(true)
+            setPinchZoom(true)
+            isDragEnabled = true
+            setScaleEnabled(true)
+            setDrawGridBackground(false)
+            extraTopOffset = 10f
+            setNoDataText("")
+
+            legend.apply {
+                isEnabled = true
+                textColor = secondaryColor
+                textSize = 11f
+                form = Legend.LegendForm.LINE
+                verticalAlignment = Legend.LegendVerticalAlignment.TOP
+                horizontalAlignment = Legend.LegendHorizontalAlignment.LEFT
+            }
+
+            xAxis.apply {
+                position = XAxis.XAxisPosition.BOTTOM
+                axisMinimum = 0f
+                axisMaximum = 100f
+                granularity = 20f
+                setLabelCount(6, true)
+                setDrawGridLines(true)
+                this.gridColor = gridColor
+                setDrawAxisLine(false)
+                textColor = secondaryColor
+                textSize = 10f
+                valueFormatter = object : ValueFormatter() {
+                    override fun getFormattedValue(value: Float): String = "${value.toInt()}%"
+                }
+            }
+
+            axisLeft.apply {
+                setDrawGridLines(true)
+                this.gridColor = gridColor
+                setDrawAxisLine(false)
+                textColor = greenColor
+                textSize = 10f
+                axisMinimum = 0f
+                valueFormatter = object : ValueFormatter() {
+                    override fun getFormattedValue(value: Float): String = "${value.toInt()} mA"
+                }
+            }
+
+            axisRight.apply {
+                isEnabled = true
+                setDrawGridLines(false)
+                setDrawAxisLine(false)
+                textColor = blueColor
+                textSize = 10f
+                valueFormatter = object : ValueFormatter() {
+                    override fun getFormattedValue(value: Float): String =
+                        String.format(Locale.US, "%.2fV", value)
+                }
+            }
+
+            setOnChartValueSelectedListener(object : OnChartValueSelectedListener {
+                override fun onValueSelected(e: Entry?, h: Highlight?) {
+                    val pct = e?.x?.toInt() ?: return
+                    val point = currentCurvePoints.minByOrNull { kotlin.math.abs(it.batteryPercent - pct) } ?: return
+                    binding.tvCurvePointDetail.visibility = View.VISIBLE
+                    binding.tvCurvePointDetail.text = String.format(
+                        Locale.getDefault(),
+                        "%d%% • %d mA • %.2f V (%.1f W) • %s",
+                        point.batteryPercent,
+                        point.currentMa,
+                        point.voltageMv / 1000f,
+                        point.powerWatts,
+                        point.detectedProtocol
+                    )
+                }
+
+                override fun onNothingSelected() {
+                    binding.tvCurvePointDetail.visibility = View.GONE
+                }
+            })
+        }
     }
 
     private fun setupRangeChips() {
@@ -143,10 +278,28 @@ class GraphFragment : Fragment() {
             binding.tvSelectedSessionDetail.visibility = View.VISIBLE
             binding.tvSelectedSessionDetail.text =
                 "$dateLabel • $startStr → $endStr ($duration) • $pctStr"
+
+            // Sync curve to this session's date & session
+            sharedCalendarViewModel.selectDate(session.date, session.id)
         }
     }
 
     private fun observeData() {
+        sharedCalendarViewModel.syncedDate.observe(viewLifecycleOwner) { date ->
+            binding.tvSyncedCurveDate.text = BatteryUtils.formatDateNice(date)
+            viewModel.setCurveFilter(date, sharedCalendarViewModel.selectedSessionId.value)
+        }
+
+        sharedCalendarViewModel.selectedSessionId.observe(viewLifecycleOwner) { sessionId ->
+            val date = sharedCalendarViewModel.syncedDate.value ?: BatteryUtils.todayDateString()
+            viewModel.setCurveFilter(date, sessionId)
+        }
+
+        viewModel.curveState.observe(viewLifecycleOwner) { state ->
+            renderSessionFilterChips(state.date, state.sessionsForDate, sharedCalendarViewModel.selectedSessionId.value)
+            updateCurveChart(state.aggregatedPoints)
+        }
+
         viewModel.selectedRange.observe(viewLifecycleOwner) { days ->
             updateChipSelection(days)
             binding.tvSelectedSessionDetail.visibility = View.GONE
@@ -155,6 +308,115 @@ class GraphFragment : Fragment() {
         viewModel.graphState.observe(viewLifecycleOwner) { state ->
             updateDailyBarChart(state.dailyCounts, state.days)
             binding.timelineView.submitData(state.dateList, state.sessions)
+        }
+    }
+
+    private fun renderSessionFilterChips(
+        date: String,
+        sessions: List<ChargeSession>,
+        selectedSessionId: Long?
+    ) {
+        val container = binding.llCurveSessionChips
+        container.removeAllViews()
+        if (sessions.isEmpty()) {
+            binding.hsvCurveSessions.visibility = View.GONE
+            return
+        }
+        binding.hsvCurveSessions.visibility = View.VISIBLE
+
+        val ctx = requireContext()
+        val green = ThemeManager.resolveColor(ctx, R.attr.btAccentGreen)
+        val secondary = ThemeManager.resolveColor(ctx, R.attr.btTextSecondary)
+        val dp = resources.displayMetrics.density
+
+        fun addChip(label: String, isActive: Boolean, onClick: () -> Unit) {
+            val chip = TextView(ctx).apply {
+                text = label
+                textSize = 12f
+                setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt())
+                setBackgroundResource(if (isActive) R.drawable.bg_chip_active else R.drawable.bg_chip_inactive)
+                setTextColor(if (isActive) green else secondary)
+                if (isActive) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (8 * dp).toInt() }
+                setOnClickListener { onClick() }
+            }
+            container.addView(chip)
+        }
+
+        addChip("All Sessions (${sessions.size})", selectedSessionId == null) {
+            sharedCalendarViewModel.selectDate(date, null)
+        }
+        sessions.forEach { session ->
+            val timeStr = BatteryUtils.formatTime(session.startTime)
+            val endPct = session.endPercent?.let { "$it%" } ?: "Now"
+            addChip("$timeStr (${session.startPercent}%→$endPct)", selectedSessionId == session.id) {
+                sharedCalendarViewModel.selectDate(date, session.id)
+            }
+        }
+    }
+
+    private fun updateCurveChart(points: List<ChargeTelemetryPoint>) {
+        currentCurvePoints = points
+        binding.tvCurvePointDetail.visibility = View.GONE
+
+        if (points.isEmpty()) {
+            binding.chartCurve.visibility = View.GONE
+            binding.tvCurveEmpty.visibility = View.VISIBLE
+            return
+        }
+
+        binding.chartCurve.visibility = View.VISIBLE
+        binding.tvCurveEmpty.visibility = View.GONE
+
+        val ctx = requireContext()
+        val greenColor = ThemeManager.resolveColor(ctx, R.attr.btAccentGreen)
+        val greenContainer = ThemeManager.resolveColor(ctx, R.attr.btAccentGreenContainer)
+        val blueColor = ThemeManager.resolveColor(ctx, R.attr.btAccentBlue)
+
+        val currentEntries = points.map { Entry(it.batteryPercent.toFloat(), it.currentMa.toFloat()) }
+        val voltageEntries = points.map { Entry(it.batteryPercent.toFloat(), it.voltageMv / 1000f) }
+
+        val maxMa = points.maxOf { it.currentMa }.toFloat()
+        binding.chartCurve.axisLeft.axisMinimum = 0f
+        binding.chartCurve.axisLeft.axisMaximum = (maxMa * 1.25f).coerceAtLeast(500f)
+
+        val minV = (points.minOf { it.voltageMv } / 1000f - 0.15f).coerceAtLeast(2.5f)
+        val maxV = (points.maxOf { it.voltageMv } / 1000f + 0.15f)
+        binding.chartCurve.axisRight.axisMinimum = minV
+        binding.chartCurve.axisRight.axisMaximum = maxV
+
+        val currentSet = LineDataSet(currentEntries, "Current (mA)").apply {
+            axisDependency = YAxis.AxisDependency.LEFT
+            color = greenColor
+            setCircleColor(greenColor)
+            lineWidth = 2.4f
+            circleRadius = if (points.size <= 15) 3.5f else 2f
+            setDrawCircleHole(false)
+            setDrawValues(false)
+            mode = LineDataSet.Mode.HORIZONTAL_BEZIER
+            setDrawFilled(true)
+            fillColor = greenContainer
+            fillAlpha = 140
+        }
+
+        val voltageSet = LineDataSet(voltageEntries, "Voltage (V)").apply {
+            axisDependency = YAxis.AxisDependency.RIGHT
+            color = blueColor
+            setCircleColor(blueColor)
+            lineWidth = 2.2f
+            circleRadius = if (points.size <= 15) 3.5f else 2f
+            setDrawCircleHole(false)
+            setDrawValues(false)
+            mode = LineDataSet.Mode.HORIZONTAL_BEZIER
+        }
+
+        binding.chartCurve.apply {
+            data = LineData(currentSet, voltageSet)
+            animateX(550, Easing.EaseInOutQuart)
+            invalidate()
         }
     }
 

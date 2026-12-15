@@ -12,6 +12,12 @@
         tools:layout="@layout/fragment_home" />
 
     <fragment
+        android:id="@+id/powerFragment"
+        android:name="com.batterytracker.ui.power.PowerFragment"
+        android:label="@string/nav_power"
+        tools:layout="@layout/fragment_power" />
+
+    <fragment
         android:id="@+id/calendarFragment"
         android:name="com.batterytracker.ui.calendar.CalendarFragment"
         android:label="@string/nav_calendar"

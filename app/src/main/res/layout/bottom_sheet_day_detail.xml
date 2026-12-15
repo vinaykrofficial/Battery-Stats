@@ -75,7 +75,18 @@
         android:id="@+id/rv_day_sessions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:maxHeight="400dp"
+        android:maxHeight="360dp"
         android:nestedScrollingEnabled="true" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_view_day_curve"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:text="View 0–100% Current &amp; Voltage Graph →"
+        android:textColor="?attr/btAccentGreen"
+        app:backgroundTint="?attr/btAccentGreenContainer"
+        app:cornerRadius="16dp" />
 
 </LinearLayout>

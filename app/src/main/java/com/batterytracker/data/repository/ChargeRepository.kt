@@ -2,9 +2,14 @@ package com.batterytracker.data.repository
 
 import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.db.ChargeSessionDao
+import com.batterytracker.data.db.ChargeTelemetryDao
+import com.batterytracker.data.db.ChargeTelemetryPoint
 import kotlinx.coroutines.flow.Flow
 
-class ChargeRepository(private val dao: ChargeSessionDao) {
+class ChargeRepository(
+    private val dao: ChargeSessionDao,
+    private val telemetryDao: ChargeTelemetryDao? = null
+) {
 
     suspend fun insert(session: ChargeSession): Long = dao.insert(session)
 
@@ -31,5 +36,20 @@ class ChargeRepository(private val dao: ChargeSessionDao) {
 
     suspend fun deleteById(id: Long) = dao.deleteById(id)
 
-    suspend fun deleteAll() = dao.deleteAll()
+    suspend fun deleteAll() {
+        telemetryDao?.deleteAll()
+        dao.deleteAll()
+    }
+
+    suspend fun insertTelemetry(point: ChargeTelemetryPoint): Long =
+        telemetryDao?.insert(point) ?: -1L
+
+    fun getTelemetryForSession(sessionId: Long): Flow<List<ChargeTelemetryPoint>> =
+        telemetryDao?.getTelemetryForSession(sessionId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+
+    fun getTelemetryForDate(date: String): Flow<List<ChargeTelemetryPoint>> =
+        telemetryDao?.getTelemetryForDate(date) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+
+    suspend fun getLatestTelemetryForSession(sessionId: Long): ChargeTelemetryPoint? =
+        telemetryDao?.getLatestPointForSession(sessionId)
 }

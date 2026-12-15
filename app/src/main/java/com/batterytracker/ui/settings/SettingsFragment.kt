@@ -65,7 +65,7 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val db = ChargeDatabase.getInstance(requireContext())
-        repository = ChargeRepository(db.chargeSessionDao())
+        repository = ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao())
 
         updateController = UpdateUiController(
             context = requireContext(),

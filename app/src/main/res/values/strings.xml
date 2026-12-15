@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">BatteryTracker</string>
     <string name="nav_home">Home</string>
+    <string name="nav_power">Power</string>
     <string name="nav_calendar">Calendar</string>
     <string name="nav_graph">Analytics</string>
     <string name="nav_settings">Settings</string>
