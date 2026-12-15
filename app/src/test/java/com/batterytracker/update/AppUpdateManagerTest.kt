@@ -47,4 +47,33 @@ class AppUpdateManagerTest {
         assertEquals(7511228L, release.apkSizeBytes)
         assertTrue(release.apkUrl.endsWith(".apk"))
     }
+
+    @Test
+    fun webFallbackParsers_extractTagApkAndAtomNotes() {
+        assertEquals(
+            "v1.2.6",
+            AppUpdateManager.parseTagFromLocation("https://github.com/vinaykrofficial/Battery-Stats/releases/tag/v1.2.6")
+        )
+
+        val html = """<a href="/vinaykrofficial/Battery-Stats/releases/download/v1.2.6/BatteryTracker-v1.2.6.apk" rel="nofollow">"""
+        val apkPair = AppUpdateManager.parseApkUrlFromExpandedAssets(html, "v1.2.6")
+        assertNotNull(apkPair)
+        assertEquals(
+            "https://github.com/vinaykrofficial/Battery-Stats/releases/download/v1.2.6/BatteryTracker-v1.2.6.apk",
+            apkPair!!.first
+        )
+        assertEquals("BatteryTracker-v1.2.6.apk", apkPair.second)
+
+        val atom = """
+            <feed>
+              <entry>
+                <link rel="alternate" type="text/html" href="https://github.com/vinaykrofficial/Battery-Stats/releases/tag/v1.2.6"/>
+                <content type="html">&lt;h3&gt;What&#39;s New&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;Fixed &lt;strong&gt;HTTP 403&lt;/strong&gt; update check.&lt;/li&gt;&lt;/ul&gt;</content>
+              </entry>
+            </feed>
+        """.trimIndent()
+        val notes = AppUpdateManager.parseReleaseNotesFromAtom(atom, "v1.2.6")
+        assertTrue(notes.contains("### What's New"))
+        assertTrue(notes.contains("- Fixed **HTTP 403** update check."))
+    }
 }

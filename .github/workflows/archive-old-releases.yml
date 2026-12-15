@@ -1,0 +1,64 @@
+name: Archive Older Releases
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  archive-old-releases:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+
+    steps:
+      - name: Archive older release APKs into archive pre-release
+        run: |
+          set -euo pipefail
+
+          # Prevent recursion if the archive release itself is updated
+          if [ "${{ github.event_name }}" = "release" ] && [ "${{ github.event.release.tag_name }}" = "archive" ]; then
+            echo "Archive release event ignored."
+            exit 0
+          fi
+
+          # Determine latest active release (excluding prereleases and archive)
+          LATEST_TAG="${{ github.event.release.tag_name }}"
+          if [ -z "$LATEST_TAG" ]; then
+            LATEST_TAG=$(gh api "repos/$REPO/releases/latest" --jq '.tag_name')
+          fi
+          echo "Keeping latest release: $LATEST_TAG"
+
+          # Ensure an 'archive' pre-release exists to store older APKs
+          if ! gh release view archive --repo "$REPO" >/dev/null 2>&1; then
+            DEFAULT_BRANCH=$(gh api "repos/$REPO" --jq '.default_branch')
+            gh release create archive \
+              --repo "$REPO" \
+              --target "$DEFAULT_BRANCH" \
+              --prerelease \
+              --title "Archived APKs" \
+              --notes "Older archived APK builds."
+          fi
+
+          mkdir -p /tmp/old_apks
+
+          # Find all other releases except LATEST_TAG and 'archive'
+          OLD_TAGS=$(gh api "repos/$REPO/releases?per_page=100" --jq ".[] | select(.tag_name != \"$LATEST_TAG\" and .tag_name != \"archive\") | .tag_name")
+
+          for TAG in $OLD_TAGS; do
+            echo "Archiving release $TAG..."
+            rm -rf /tmp/old_apks/*
+            gh release download "$TAG" --repo "$REPO" --pattern "*.apk" --dir /tmp/old_apks || true
+            for FILE in /tmp/old_apks/*.apk; do
+              if [ -f "$FILE" ]; then
+                echo "Uploading $FILE to archive..."
+                gh release upload archive "$FILE" --repo "$REPO" --clobber
+              fi
+            done
+            echo "Deleting old release entry $TAG (tag preserved)..."
+            gh release delete "$TAG" --repo "$REPO" --yes
+          done
