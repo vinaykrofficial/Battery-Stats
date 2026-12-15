@@ -30,6 +30,7 @@ object ReleaseNotesFormatter {
         for (raw in rawLines) {
             val trimmed = raw.trim()
             if (trimmed.isEmpty()) continue
+            if (isInternalVerificationNoise(trimmed)) continue
 
             val cleanLinks = linkRegex.replace(trimmed) { it.groupValues[1] }
 
@@ -55,6 +56,16 @@ object ReleaseNotesFormatter {
             }
         }
         return result
+    }
+
+    private fun isInternalVerificationNoise(line: String): Boolean {
+        val lower = line.lowercase()
+        return lower.startsWith("verified in docker") ||
+            lower.startsWith("tested on android emulator") ||
+            lower.contains("testdebugunittest") ||
+            lower.startsWith("**full changelog**") ||
+            lower.startsWith("full changelog:") ||
+            (lower.contains("apk note") && lower.contains("debug-signed"))
     }
 
     fun formatToSpannable(markdown: String, bulletIndentPx: Int = 28): CharSequence {
