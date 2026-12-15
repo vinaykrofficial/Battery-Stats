@@ -7,27 +7,46 @@ import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
+import com.batterytracker.BuildConfig
 import com.batterytracker.R
 import com.batterytracker.databinding.ActivityMainBinding
 import com.batterytracker.service.ChargingService
+import com.batterytracker.update.AppUpdateManager
+import com.batterytracker.update.UpdateCheckResult
+import com.batterytracker.update.UpdateUiController
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.ThemeManager
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private lateinit var updateController: UpdateUiController
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* Permission result handled gracefully */ }
+
+    private val installPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        updateController.onInstallPermissionResult()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyActivityTheme(this)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        updateController = UpdateUiController(
+            context = this,
+            lifecycleScope = lifecycleScope,
+            installPermissionLauncher = installPermissionLauncher
+        )
 
         val navHostFragment = supportFragmentManager
             .findFragmentById(R.id.nav_host_fragment) as NavHostFragment
@@ -37,6 +56,18 @@ class MainActivity : AppCompatActivity() {
 
         requestNotificationPermission()
         syncActiveChargingIfNeeded()
+        checkForUpdatesOnLaunchOnce()
+    }
+
+    private fun checkForUpdatesOnLaunchOnce() {
+        if (hasCheckedUpdatesThisSession) return
+        hasCheckedUpdatesThisSession = true
+        lifecycleScope.launch {
+            val result = AppUpdateManager.checkForUpdate(BuildConfig.VERSION_NAME)
+            if (result is UpdateCheckResult.UpdateAvailable && !isFinishing && !isDestroyed) {
+                updateController.showUpdateAvailableDialog(result.release)
+            }
+        }
     }
 
     private fun syncActiveChargingIfNeeded() {
@@ -55,5 +86,9 @@ class MainActivity : AppCompatActivity() {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
+    }
+
+    companion object {
+        private var hasCheckedUpdatesThisSession = false
     }
 }

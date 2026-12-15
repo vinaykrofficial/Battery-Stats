@@ -41,4 +41,10 @@
 
     <string name="channel_name">Charging Status</string>
     <string name="channel_description">Shows current charging session information</string>
+
+    <string name="developer_name">Vinay Kumar</string>
+    <string name="developer_handle">\@vinaykrofficial</string>
+    <string name="github_repo_url">https://github.com/vinaykrofficial/Battery-Stats</string>
+    <string name="check_updates_title">Check for updates</string>
+    <string name="github_link_title">GitHub Repository</string>
 </resources>

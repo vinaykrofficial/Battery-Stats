@@ -12,15 +12,20 @@ import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.batterytracker.BuildConfig
 import com.batterytracker.R
 import com.batterytracker.data.db.ChargeDatabase
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.databinding.FragmentSettingsBinding
 import com.batterytracker.service.ChargingService
+import com.batterytracker.update.AppUpdateManager
+import com.batterytracker.update.UpdateCheckResult
+import com.batterytracker.update.UpdateUiController
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.ThemeBaseMode
 import com.batterytracker.utils.ThemeManager
@@ -38,7 +43,15 @@ class SettingsFragment : Fragment() {
     private val binding get() = _binding!!
 
     private lateinit var repository: ChargeRepository
+    private lateinit var updateController: UpdateUiController
     private var suppressListeners = false
+    private var isCheckingUpdates = false
+
+    private val installPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        updateController.onInstallPermissionResult()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -54,9 +67,21 @@ class SettingsFragment : Fragment() {
         val db = ChargeDatabase.getInstance(requireContext())
         repository = ChargeRepository(db.chargeSessionDao())
 
+        updateController = UpdateUiController(
+            context = requireContext(),
+            lifecycleScope = viewLifecycleOwner.lifecycleScope,
+            installPermissionLauncher = installPermissionLauncher,
+            onStatusMessage = { msg ->
+                _binding?.let {
+                    Snackbar.make(it.root, msg, Snackbar.LENGTH_SHORT).show()
+                }
+            }
+        )
+
         bindThemeControls()
         bindTrackingControls()
         bindDataControls()
+        bindAboutAndUpdatesControls()
         refreshPermissionStatuses()
     }
 
@@ -193,6 +218,54 @@ class SettingsFragment : Fragment() {
                     }
                 }
                 .show()
+        }
+    }
+
+    private fun bindAboutAndUpdatesControls() {
+        val versionName = BuildConfig.VERSION_NAME
+        binding.tvDeveloperVersion.text =
+            "${getString(R.string.developer_handle)} • BatteryTracker v$versionName"
+        binding.tvUpdateStatus.text = "Current version: v$versionName • Tap to check"
+
+        binding.rowCheckUpdates.setOnClickListener {
+            if (isCheckingUpdates) return@setOnClickListener
+            isCheckingUpdates = true
+            binding.progressCheckUpdates.visibility = View.VISIBLE
+            binding.ivCheckUpdatesChevron.visibility = View.GONE
+            binding.tvUpdateStatus.text = "Checking GitHub Releases..."
+
+            viewLifecycleOwner.lifecycleScope.launch {
+                val result = AppUpdateManager.checkForUpdate(versionName)
+                if (_binding == null) return@launch
+                isCheckingUpdates = false
+                binding.progressCheckUpdates.visibility = View.GONE
+                binding.ivCheckUpdatesChevron.visibility = View.VISIBLE
+
+                when (result) {
+                    is UpdateCheckResult.UpdateAvailable -> {
+                        binding.tvUpdateStatus.text =
+                            "Update available: v${result.release.versionName} • Tap to install"
+                        updateController.showUpdateAvailableDialog(result.release)
+                    }
+                    is UpdateCheckResult.UpToDate -> {
+                        binding.tvUpdateStatus.text = "Up to date (v${result.currentVersion})"
+                        Snackbar.make(
+                            binding.root,
+                            "You are on the latest version (v${result.currentVersion})",
+                            Snackbar.LENGTH_SHORT
+                        ).show()
+                    }
+                    is UpdateCheckResult.Error -> {
+                        binding.tvUpdateStatus.text = "Current version: v$versionName • Tap to retry"
+                        Snackbar.make(binding.root, result.message, Snackbar.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+
+        binding.rowGithubLink.setOnClickListener {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.github_repo_url)))
+            startActivity(intent)
         }
     }
 

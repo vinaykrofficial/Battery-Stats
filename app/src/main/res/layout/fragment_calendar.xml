@@ -106,6 +106,9 @@
                     android:id="@+id/calendar_view"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    app:cv_daySize="seventhWidth"
                     app:cv_dayViewResource="@layout/calendar_day_view" />
 
             </LinearLayout>
