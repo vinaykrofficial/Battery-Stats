@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="btBgBase" format="color" />
+    <attr name="btBgSurface" format="color" />
+    <attr name="btBgCard" format="color" />
+    <attr name="btBgCardSubtle" format="color" />
+    <attr name="btTextPrimary" format="color" />
+    <attr name="btTextSecondary" format="color" />
+    <attr name="btTextHint" format="color" />
+    <attr name="btStrokeSubtle" format="color" />
+    <attr name="btGlassOverlay" format="color" />
+    <attr name="btAccentGreen" format="color" />
+    <attr name="btAccentGreenContainer" format="color" />
+    <attr name="btAccentBlue" format="color" />
+    <attr name="btAccentAmber" format="color" />
+    <attr name="btAccentRed" format="color" />
+    <attr name="btChartGrid" format="color" />
+</resources>

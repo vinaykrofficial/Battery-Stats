@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand Accents -->
+    <color name="brand_green_light">#00A854</color>
+    <color name="brand_green_dark">#00E676</color>
+    <color name="brand_blue_light">#2962FF</color>
+    <color name="brand_blue_dark">#448AFF</color>
+    <color name="brand_amber_light">#E08E00</color>
+    <color name="brand_amber_dark">#FFD740</color>
+    <color name="brand_red_light">#D32F2F</color>
+    <color name="brand_red_dark">#FF5252</color>
+
+    <!-- Light Palette -->
+    <color name="light_bg_base">#F4F6FA</color>
+    <color name="light_bg_surface">#FFFFFF</color>
+    <color name="light_bg_card">#FFFFFF</color>
+    <color name="light_bg_card_subtle">#EBF0F7</color>
+    <color name="light_text_primary">#11141C</color>
+    <color name="light_text_secondary">#5A6275</color>
+    <color name="light_text_hint">#8D95A8</color>
+    <color name="light_stroke_subtle">#E1E6F0</color>
+    <color name="light_glass_overlay">#0A000000</color>
+    <color name="light_green_container">#1A00A854</color>
+    <color name="light_chart_grid">#14000000</color>
+
+    <!-- Dark Slate Palette -->
+    <color name="dark_bg_base">#0D0F16</color>
+    <color name="dark_bg_surface">#141722</color>
+    <color name="dark_bg_card">#1A1D2B</color>
+    <color name="dark_bg_card_subtle">#23273A</color>
+    <color name="dark_text_primary">#F2F4FF</color>
+    <color name="dark_text_secondary">#9399B2</color>
+    <color name="dark_text_hint">#5E647D</color>
+    <color name="dark_stroke_subtle">#282D42</color>
+    <color name="dark_glass_overlay">#14FFFFFF</color>
+    <color name="dark_green_container">#1F00E676</color>
+    <color name="dark_chart_grid">#1CFFFFFF</color>
+
+    <!-- AMOLED True Black Palette -->
+    <color name="amoled_bg_base">#000000</color>
+    <color name="amoled_bg_surface">#000000</color>
+    <color name="amoled_bg_card">#0A0B0F</color>
+    <color name="amoled_bg_card_subtle">#14161F</color>
+    <color name="amoled_stroke_subtle">#1E202C</color>
+    <color name="amoled_glass_overlay">#0FFFFFFF</color>
+
+    <!-- Legacy / Fixed helpers -->
+    <color name="text_on_green">#002910</color>
+    <color name="launcher_bg">#0D0F16</color>
+</resources>

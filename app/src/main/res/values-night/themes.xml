@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BatteryTracker" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand_green_dark</item>
+        <item name="colorOnPrimary">@color/text_on_green</item>
+        <item name="colorPrimaryContainer">@color/dark_green_container</item>
+        <item name="colorOnPrimaryContainer">@color/brand_green_dark</item>
+        <item name="colorSecondary">@color/brand_amber_dark</item>
+        <item name="colorTertiary">@color/brand_blue_dark</item>
+        <item name="android:colorBackground">@color/dark_bg_base</item>
+        <item name="colorSurface">@color/dark_bg_surface</item>
+        <item name="colorSurfaceVariant">@color/dark_bg_card_subtle</item>
+        <item name="colorOnSurface">@color/dark_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/dark_text_secondary</item>
+        <item name="colorOutline">@color/dark_stroke_subtle</item>
+
+        <item name="android:windowBackground">@color/dark_bg_base</item>
+        <item name="android:statusBarColor">@color/dark_bg_base</item>
+        <item name="android:navigationBarColor">@color/dark_bg_surface</item>
+        <item name="android:windowLightStatusBar">false</item>
+
+        <!-- Semantic App Tokens (Dark) -->
+        <item name="btBgBase">@color/dark_bg_base</item>
+        <item name="btBgSurface">@color/dark_bg_surface</item>
+        <item name="btBgCard">@color/dark_bg_card</item>
+        <item name="btBgCardSubtle">@color/dark_bg_card_subtle</item>
+        <item name="btTextPrimary">@color/dark_text_primary</item>
+        <item name="btTextSecondary">@color/dark_text_secondary</item>
+        <item name="btTextHint">@color/dark_text_hint</item>
+        <item name="btStrokeSubtle">@color/dark_stroke_subtle</item>
+        <item name="btGlassOverlay">@color/dark_glass_overlay</item>
+        <item name="btAccentGreen">@color/brand_green_dark</item>
+        <item name="btAccentGreenContainer">@color/dark_green_container</item>
+        <item name="btAccentBlue">@color/brand_blue_dark</item>
+        <item name="btAccentAmber">@color/brand_amber_dark</item>
+        <item name="btAccentRed">@color/brand_red_dark</item>
+        <item name="btChartGrid">@color/dark_chart_grid</item>
+
+        <item name="bottomNavigationStyle">@style/Widget.BatteryTracker.BottomNav</item>
+        <item name="materialCardViewStyle">@style/Widget.BatteryTracker.Card</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.BatteryTracker.BottomSheet</item>
+    </style>
+</resources>

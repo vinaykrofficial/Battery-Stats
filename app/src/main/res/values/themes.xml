@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BatteryTracker" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand_green_light</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorPrimaryContainer">@color/light_green_container</item>
+        <item name="colorOnPrimaryContainer">@color/brand_green_light</item>
+        <item name="colorSecondary">@color/brand_amber_light</item>
+        <item name="colorTertiary">@color/brand_blue_light</item>
+        <item name="android:colorBackground">@color/light_bg_base</item>
+        <item name="colorSurface">@color/light_bg_surface</item>
+        <item name="colorSurfaceVariant">@color/light_bg_card_subtle</item>
+        <item name="colorOnSurface">@color/light_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/light_text_secondary</item>
+        <item name="colorOutline">@color/light_stroke_subtle</item>
+
+        <item name="android:windowBackground">@color/light_bg_base</item>
+        <item name="android:statusBarColor">@color/light_bg_base</item>
+        <item name="android:navigationBarColor">@color/light_bg_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+
+        <!-- Semantic App Tokens (Light) -->
+        <item name="btBgBase">@color/light_bg_base</item>
+        <item name="btBgSurface">@color/light_bg_surface</item>
+        <item name="btBgCard">@color/light_bg_card</item>
+        <item name="btBgCardSubtle">@color/light_bg_card_subtle</item>
+        <item name="btTextPrimary">@color/light_text_primary</item>
+        <item name="btTextSecondary">@color/light_text_secondary</item>
+        <item name="btTextHint">@color/light_text_hint</item>
+        <item name="btStrokeSubtle">@color/light_stroke_subtle</item>
+        <item name="btGlassOverlay">@color/light_glass_overlay</item>
+        <item name="btAccentGreen">@color/brand_green_light</item>
+        <item name="btAccentGreenContainer">@color/light_green_container</item>
+        <item name="btAccentBlue">@color/brand_blue_light</item>
+        <item name="btAccentAmber">@color/brand_amber_light</item>
+        <item name="btAccentRed">@color/brand_red_light</item>
+        <item name="btChartGrid">@color/light_chart_grid</item>
+
+        <item name="bottomNavigationStyle">@style/Widget.BatteryTracker.BottomNav</item>
+        <item name="materialCardViewStyle">@style/Widget.BatteryTracker.Card</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.BatteryTracker.BottomSheet</item>
+    </style>
+
+    <!-- AMOLED True Black Overlay/Theme (used when AMOLED Dark Mode is enabled) -->
+    <style name="Theme.BatteryTracker.Amoled" parent="Theme.BatteryTracker">
+        <item name="colorPrimary">@color/brand_green_dark</item>
+        <item name="colorOnPrimary">@color/text_on_green</item>
+        <item name="colorPrimaryContainer">@color/dark_green_container</item>
+        <item name="colorOnPrimaryContainer">@color/brand_green_dark</item>
+        <item name="colorSecondary">@color/brand_amber_dark</item>
+        <item name="colorTertiary">@color/brand_blue_dark</item>
+        <item name="android:colorBackground">@color/amoled_bg_base</item>
+        <item name="colorSurface">@color/amoled_bg_surface</item>
+        <item name="colorSurfaceVariant">@color/amoled_bg_card_subtle</item>
+        <item name="colorOnSurface">@color/dark_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/dark_text_secondary</item>
+        <item name="colorOutline">@color/amoled_stroke_subtle</item>
+
+        <item name="android:windowBackground">@color/amoled_bg_base</item>
+        <item name="android:statusBarColor">@color/amoled_bg_base</item>
+        <item name="android:navigationBarColor">@color/amoled_bg_surface</item>
+        <item name="android:windowLightStatusBar">false</item>
+
+        <item name="btBgBase">@color/amoled_bg_base</item>
+        <item name="btBgSurface">@color/amoled_bg_surface</item>
+        <item name="btBgCard">@color/amoled_bg_card</item>
+        <item name="btBgCardSubtle">@color/amoled_bg_card_subtle</item>
+        <item name="btTextPrimary">@color/dark_text_primary</item>
+        <item name="btTextSecondary">@color/dark_text_secondary</item>
+        <item name="btTextHint">@color/dark_text_hint</item>
+        <item name="btStrokeSubtle">@color/amoled_stroke_subtle</item>
+        <item name="btGlassOverlay">@color/amoled_glass_overlay</item>
+        <item name="btAccentGreen">@color/brand_green_dark</item>
+        <item name="btAccentGreenContainer">@color/dark_green_container</item>
+        <item name="btAccentBlue">@color/brand_blue_dark</item>
+        <item name="btAccentAmber">@color/brand_amber_dark</item>
+        <item name="btAccentRed">@color/brand_red_dark</item>
+        <item name="btChartGrid">@color/dark_chart_grid</item>
+    </style>
+
+    <style name="Widget.BatteryTracker.BottomNav" parent="Widget.Material3.BottomNavigationView">
+        <item name="android:background">?attr/btBgSurface</item>
+        <item name="itemIconTint">@color/nav_icon_tint</item>
+        <item name="itemTextColor">@color/nav_icon_tint</item>
+        <item name="itemActiveIndicatorStyle">@style/ActiveIndicator</item>
+    </style>
+
+    <style name="ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">?attr/btAccentGreenContainer</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Pill</item>
+    </style>
+
+    <style name="Widget.BatteryTracker.Card" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardBackgroundColor">?attr/btBgCard</item>
+        <item name="cardCornerRadius">22dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeColor">?attr/btStrokeSubtle</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Pill" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <style name="ThemeOverlay.BatteryTracker.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.BatteryTracker.BottomSheet</item>
+    </style>
+
+    <style name="Widget.BatteryTracker.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">?attr/btBgSurface</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.BottomSheet</item>
+    </style>
+
+    <style name="ShapeAppearance.BottomSheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">28dp</item>
+        <item name="cornerSizeTopRight">28dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+</resources>
