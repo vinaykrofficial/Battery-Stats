@@ -6,7 +6,7 @@
         android:title="@string/nav_home" />
     <item
         android:id="@+id/powerFragment"
-        android:icon="@drawable/ic_bolt"
+        android:icon="@drawable/ic_nav_power"
         android:title="@string/nav_power" />
     <item
         android:id="@+id/calendarFragment"

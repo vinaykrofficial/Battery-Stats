@@ -1,5 +1,6 @@
 package com.batterytracker.ui.onboarding
 
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -102,11 +103,16 @@ class OnboardingActivity : AppCompatActivity() {
         }
 
         binding.vpOnboarding.setPageTransformer { page, position ->
-            val absPos = abs(position)
-            page.alpha = (1f - absPos * 0.45f).coerceIn(0f, 1f)
-            val scale = 0.92f + (1f - absPos.coerceIn(0f, 1f)) * 0.08f
+            val absPos = abs(position).coerceIn(0f, 1f)
+            page.alpha = (1f - absPos * 0.42f).coerceIn(0f, 1f)
+            val scale = 0.94f + (1f - absPos) * 0.06f
             page.scaleX = scale
             page.scaleY = scale
+            // Layered parallax depth between illustration and typography
+            val width = page.width.toFloat()
+            page.findViewById<View>(R.id.illustration_view)?.translationX = -position * width * 0.14f
+            page.findViewById<View>(R.id.tv_onboarding_title)?.translationX = position * width * 0.08f
+            page.findViewById<View>(R.id.tv_onboarding_desc)?.translationX = position * width * 0.12f
         }
 
         binding.vpOnboarding.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
@@ -138,13 +144,33 @@ class OnboardingActivity : AppCompatActivity() {
 
     private fun updatePageIndicators(selected: Int) {
         val density = resources.displayMetrics.density
+        val reduced = MotionUtils.isReducedMotionEnabled(this)
         dotViews.forEachIndexed { idx, dot ->
             val active = idx == selected
-            val targetW = if (active) (22 * density).toInt() else (8 * density).toInt()
-            val lp = dot.layoutParams
-            lp.width = targetW
-            dot.layoutParams = lp
-            dot.alpha = if (active) 1f else 0.35f
+            val targetW = if (active) (24 * density).toInt() else (8 * density).toInt()
+            val targetAlpha = if (active) 1f else 0.35f
+            (dot.getTag(R.id.tag_dot_animator) as? ValueAnimator)?.cancel()
+            val startW = dot.layoutParams.width
+            if (reduced || startW == targetW) {
+                val lp = dot.layoutParams
+                lp.width = targetW
+                dot.layoutParams = lp
+                dot.alpha = targetAlpha
+            } else {
+                dot.animate().alpha(targetAlpha).setDuration(200L)
+                    .setInterpolator(MotionUtils.EASE_OUT_QUINT).start()
+                val anim = ValueAnimator.ofInt(startW, targetW).apply {
+                    duration = 220L
+                    interpolator = MotionUtils.EASE_OUT_QUINT
+                    addUpdateListener { a ->
+                        val lp = dot.layoutParams
+                        lp.width = a.animatedValue as Int
+                        dot.layoutParams = lp
+                    }
+                    start()
+                }
+                dot.setTag(R.id.tag_dot_animator, anim)
+            }
         }
         val isLast = selected == pages.lastIndex
         binding.btnNextIntro.text = if (isLast) "Get Started" else "Next"

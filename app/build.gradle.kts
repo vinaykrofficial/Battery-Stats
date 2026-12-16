@@ -12,8 +12,8 @@ android {
         applicationId = "com.batterytracker"
         minSdk = 26
         targetSdk = 34
-        versionCode = 13
-        versionName = "1.3.2"
+        versionCode = 14
+        versionName = "1.4.0"
 
         val gdriveClientId = providers.gradleProperty("GDRIVE_CLIENT_ID").orElse("").get()
         val onedriveClientId = providers.gradleProperty("ONEDRIVE_CLIENT_ID").orElse("").get()

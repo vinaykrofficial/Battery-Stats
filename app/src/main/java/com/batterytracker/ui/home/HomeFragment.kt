@@ -199,12 +199,12 @@ class HomeFragment : Fragment() {
 
     private fun animateBatteryPercent(from: Int, to: Int) {
         percentAnimator?.cancel()
-        if (from == to) {
+        if (from == to || MotionUtils.isReducedMotionEnabled(requireContext())) {
             binding.tvBatteryPercent.text = to.toString()
             return
         }
         percentAnimator = ValueAnimator.ofInt(from, to).apply {
-            duration = 400
+            duration = 260L
             interpolator = MotionUtils.EASE_OUT_EXPO
             addUpdateListener { anim ->
                 _binding?.tvBatteryPercent?.text = anim.animatedValue.toString()
@@ -218,9 +218,13 @@ class HomeFragment : Fragment() {
         val targetScale = (percent.coerceIn(0, 100) / 100f)
         fill.pivotX = 0f
         fill.animate().cancel()
+        if (MotionUtils.isReducedMotionEnabled(fill.context)) {
+            fill.scaleX = targetScale
+            return
+        }
         fill.animate()
             .scaleX(targetScale)
-            .setDuration(420)
+            .setDuration(260L)
             .setInterpolator(MotionUtils.EASE_OUT_EXPO)
             .start()
     }

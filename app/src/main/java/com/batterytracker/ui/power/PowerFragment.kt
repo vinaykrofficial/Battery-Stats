@@ -17,6 +17,7 @@ import com.batterytracker.databinding.FragmentPowerBinding
 import com.batterytracker.utils.ChargingTechDetector
 import com.batterytracker.utils.ChargingTechResult
 import com.batterytracker.utils.LivePowerTelemetry
+import com.batterytracker.utils.MotionUtils
 import com.batterytracker.utils.SupportedTechItem
 import com.batterytracker.utils.ThemeManager
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,9 @@ class PowerFragment : Fragment() {
     private val deviceHardware by lazy { ChargingTechDetector.getDeviceHardwareInfo() }
     private val techRowHolders = mutableListOf<TechRowHolder>()
     private var lastActiveProtocolKey: String? = null
+    private var lastCurrentMa: Int = 0
+    private var lastVoltageVolts: Float = 0f
+    private var lastPowerWatts: Float = 0f
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -175,11 +179,28 @@ class PowerFragment : Fragment() {
             )
         }
 
-        binding.tvLiveCurrent.text = "${telemetry.currentMa} mA"
+        MotionUtils.animateIntText(
+            binding.tvLiveCurrent,
+            lastCurrentMa,
+            telemetry.currentMa
+        ) { "${it} mA" }
+        lastCurrentMa = telemetry.currentMa
         binding.tvAvgCurrent.text = "avg ${telemetry.avgCurrentMa} mA"
-        binding.tvLiveVoltage.text = String.format(Locale.getDefault(), "%.2f V", telemetry.voltageVolts)
+
+        MotionUtils.animateFloatText(
+            binding.tvLiveVoltage,
+            lastVoltageVolts,
+            telemetry.voltageVolts
+        ) { String.format(Locale.getDefault(), "%.2f V", it) }
+        lastVoltageVolts = telemetry.voltageVolts
         binding.tvLiveVoltageMv.text = "${telemetry.voltageMv} mV"
-        binding.tvLivePower.text = String.format(Locale.getDefault(), "%.1f W", telemetry.powerWatts)
+
+        MotionUtils.animateFloatText(
+            binding.tvLivePower,
+            lastPowerWatts,
+            telemetry.powerWatts
+        ) { String.format(Locale.getDefault(), "%.1f W", it) }
+        lastPowerWatts = telemetry.powerWatts
         binding.tvLiveTemp.text = String.format(Locale.getDefault(), "%.1f °C", telemetry.temperatureC)
 
         val negotiatedPart = if (telemetry.negotiatedMaxVoltageMv != null && telemetry.negotiatedMaxCurrentMa != null) {
@@ -242,6 +263,9 @@ class PowerFragment : Fragment() {
         pollingJob = null
         techRowHolders.clear()
         lastActiveProtocolKey = null
+        lastCurrentMa = 0
+        lastVoltageVolts = 0f
+        lastPowerWatts = 0f
         super.onDestroyView()
         _binding = null
     }

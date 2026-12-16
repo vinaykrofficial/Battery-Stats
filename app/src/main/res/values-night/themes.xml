@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.BatteryTracker" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:fontFamily">@font/plus_jakarta</item>
+        <item name="fontFamily">@font/plus_jakarta</item>
         <item name="colorPrimary">@color/brand_green_dark</item>
         <item name="colorOnPrimary">@color/text_on_green</item>
         <item name="colorPrimaryContainer">@color/dark_green_container</item>
