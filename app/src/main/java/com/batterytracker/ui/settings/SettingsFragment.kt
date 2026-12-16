@@ -23,6 +23,9 @@ import com.batterytracker.data.db.ChargeDatabase
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.databinding.FragmentSettingsBinding
 import com.batterytracker.service.ChargingService
+import com.batterytracker.sync.CloudOAuthPkce
+import com.batterytracker.sync.DeviceTokenResult
+import com.batterytracker.sync.PhoneAccountDiscovery
 import com.batterytracker.sync.SyncBackupManager
 import com.batterytracker.sync.SyncProvider
 import com.batterytracker.ui.onboarding.OnboardingActivity
@@ -50,7 +53,6 @@ class SettingsFragment : Fragment() {
     private lateinit var updateController: UpdateUiController
     private var suppressListeners = false
     private var isCheckingUpdates = false
-    private var pendingSyncProvider: SyncProvider? = null
 
     private val installPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -58,14 +60,12 @@ class SettingsFragment : Fragment() {
         updateController.onInstallPermissionResult()
     }
 
-    private val createBackupLauncher = registerForActivityResult(
+    private val localSaveAsLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        val provider = pendingSyncProvider
-        pendingSyncProvider = null
-        if (uri != null && provider != null && isAdded) {
-            SyncBackupManager.saveLinkedUri(requireContext(), provider, uri)
-            performSyncToUri(provider, uri)
+        if (uri != null && isAdded) {
+            SyncBackupManager.saveLinkedUri(requireContext(), SyncProvider.LOCAL, uri)
+            performLocalUriBackup(uri)
         }
     }
 
@@ -101,6 +101,19 @@ class SettingsFragment : Fragment() {
                 }
             }
         )
+
+        childFragmentManager.setFragmentResultListener(
+            CloudSyncBottomSheet.RESULT_CLOUD_SYNC_UPDATED,
+            viewLifecycleOwner
+        ) { _, bundle ->
+            refreshSyncStatuses()
+            val msg = bundle.getString(CloudSyncBottomSheet.EXTRA_MESSAGE)
+            if (!msg.isNullOrBlank()) {
+                _binding?.let {
+                    Snackbar.make(it.root, msg, Snackbar.LENGTH_LONG).show()
+                }
+            }
+        }
 
         bindThemeControls()
         bindTrackingControls()
@@ -231,101 +244,213 @@ class SettingsFragment : Fragment() {
         MotionUtils.applyTactilePress(binding.rowRestoreBackup)
 
         binding.btnSyncGdrive.setOnClickListener {
-            triggerProviderSync(SyncProvider.GOOGLE_DRIVE)
+            triggerGoogleDriveDirectSync()
         }
         binding.btnSyncGdrive.setOnLongClickListener {
-            promptRelinkProvider(SyncProvider.GOOGLE_DRIVE)
+            openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
             true
         }
 
         binding.btnSyncOnedrive.setOnClickListener {
-            triggerProviderSync(SyncProvider.ONEDRIVE)
+            triggerOneDriveDirectSync()
         }
         binding.btnSyncOnedrive.setOnLongClickListener {
-            promptRelinkProvider(SyncProvider.ONEDRIVE)
+            openCloudSyncSheet(SyncProvider.ONEDRIVE, CloudSyncBottomSheet.Mode.SYNC)
             true
         }
 
         binding.btnSyncLocal.setOnClickListener {
-            triggerProviderSync(SyncProvider.LOCAL)
+            performDirectLocalBackup()
         }
         binding.btnSyncLocal.setOnLongClickListener {
-            promptRelinkProvider(SyncProvider.LOCAL)
+            localSaveAsLauncher.launch(SyncBackupManager.defaultBackupFilename())
             true
         }
 
         binding.rowRestoreBackup.setOnClickListener {
-            restoreBackupLauncher.launch(arrayOf("application/json", "*/*"))
+            showRestoreSourceDialog()
         }
     }
 
-    private fun triggerProviderSync(provider: SyncProvider) {
+    private fun triggerGoogleDriveDirectSync() {
         val ctx = requireContext()
-        val linkedUri = SyncBackupManager.getLinkedUri(ctx, provider)
-        if (linkedUri != null) {
-            performSyncToUri(provider, linkedUri)
-            return
-        }
-        pendingSyncProvider = provider
-        if (provider != SyncProvider.LOCAL && !SyncBackupManager.isProviderAppInstalled(ctx, provider)) {
-            _binding?.let {
-                Snackbar.make(
-                    it.root,
-                    "${provider.displayName} app not detected — choose any available account or folder",
-                    Snackbar.LENGTH_SHORT
-                ).show()
-            }
-        }
-        createBackupLauncher.launch(SyncBackupManager.defaultBackupFilename())
-    }
-
-    private fun promptRelinkProvider(provider: SyncProvider) {
-        val ctx = requireContext()
-        if (SyncBackupManager.getLinkedUri(ctx, provider) == null) {
-            triggerProviderSync(provider)
-            return
-        }
-        MaterialAlertDialogBuilder(ctx)
-            .setTitle("${provider.displayName} Backup")
-            .setMessage("Change the linked backup file location for ${provider.displayName}, or unlink it?")
-            .setNegativeButton("Cancel", null)
-            .setNeutralButton("Unlink") { _, _ ->
-                SyncBackupManager.clearLinkedUri(ctx, provider)
-                refreshSyncStatuses()
-                _binding?.let {
-                    Snackbar.make(it.root, "${provider.displayName} unlinked", Snackbar.LENGTH_SHORT).show()
+        val oauthSession = CloudOAuthPkce.getSession(ctx, SyncProvider.GOOGLE_DRIVE)
+        if (oauthSession != null) {
+            setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, false)
+            viewLifecycleOwner.lifecycleScope.launch {
+                val fresh = CloudOAuthPkce.ensureFreshAccessToken(ctx, SyncProvider.GOOGLE_DRIVE)
+                if (_binding == null) return@launch
+                if (fresh == null) {
+                    setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
+                    openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
+                    return@launch
+                }
+                val res = runCatching {
+                    SyncBackupManager.syncToGoogleDrive(ctx, repository, fresh.accessToken, fresh.accountEmail)
+                }
+                if (_binding == null) return@launch
+                setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
+                res.onSuccess { r ->
+                    refreshSyncStatuses()
+                    Snackbar.make(binding.root, "Synced ${r.sessionCount} sessions to Google Drive", Snackbar.LENGTH_SHORT).show()
+                }.onFailure {
+                    openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
                 }
             }
-            .setPositiveButton("Choose New File") { _, _ ->
-                pendingSyncProvider = provider
-                createBackupLauncher.launch(SyncBackupManager.defaultBackupFilename())
+            return
+        }
+
+        val selectedAccount = PhoneAccountDiscovery.getSelectedAccount(ctx, SyncProvider.GOOGLE_DRIVE)
+        if (selectedAccount == null) {
+            // Inspect phone accounts / prompt sign-in inside the app (never File Manager)
+            openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
+            return
+        }
+
+        setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, false)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val tokenResult = PhoneAccountDiscovery.acquireGoogleDriveToken(ctx, selectedAccount.name)
+            if (_binding == null) return@launch
+            when (tokenResult) {
+                is DeviceTokenResult.Success -> {
+                    val outcome = runCatching {
+                        SyncBackupManager.syncToGoogleDrive(
+                            ctx,
+                            repository,
+                            tokenResult.accessToken,
+                            selectedAccount.name
+                        )
+                    }
+                    if (_binding == null) return@launch
+                    setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
+                    outcome.onSuccess { result ->
+                        refreshSyncStatuses()
+                        Snackbar.make(
+                            binding.root,
+                            "Synced ${result.sessionCount} sessions to Google Drive (${selectedAccount.name})",
+                            Snackbar.LENGTH_LONG
+                        ).show()
+                    }.onFailure {
+                        openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
+                    }
+                }
+                else -> {
+                    setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
+                    openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
+                }
             }
+        }
+    }
+
+    private fun triggerOneDriveDirectSync() {
+        val ctx = requireContext()
+        val oauthSession = CloudOAuthPkce.getSession(ctx, SyncProvider.ONEDRIVE)
+        if (oauthSession == null) {
+            openCloudSyncSheet(SyncProvider.ONEDRIVE, CloudSyncBottomSheet.Mode.SYNC)
+            return
+        }
+
+        setSyncButtonEnabled(SyncProvider.ONEDRIVE, false)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val fresh = CloudOAuthPkce.ensureFreshAccessToken(ctx, SyncProvider.ONEDRIVE)
+            if (_binding == null) return@launch
+            if (fresh == null) {
+                setSyncButtonEnabled(SyncProvider.ONEDRIVE, true)
+                openCloudSyncSheet(SyncProvider.ONEDRIVE, CloudSyncBottomSheet.Mode.SYNC)
+                return@launch
+            }
+            val outcome = runCatching {
+                SyncBackupManager.syncToOneDrive(ctx, repository, fresh.accessToken, fresh.accountEmail)
+            }
+            if (_binding == null) return@launch
+            setSyncButtonEnabled(SyncProvider.ONEDRIVE, true)
+            outcome.onSuccess { result ->
+                refreshSyncStatuses()
+                val label = fresh.accountEmail.ifBlank { "OneDrive" }
+                Snackbar.make(
+                    binding.root,
+                    "Synced ${result.sessionCount} sessions to OneDrive ($label)",
+                    Snackbar.LENGTH_LONG
+                ).show()
+            }.onFailure {
+                openCloudSyncSheet(SyncProvider.ONEDRIVE, CloudSyncBottomSheet.Mode.SYNC)
+            }
+        }
+    }
+
+    private fun openCloudSyncSheet(provider: SyncProvider, mode: CloudSyncBottomSheet.Mode) {
+        if (!isAdded) return
+        val existing = childFragmentManager.findFragmentByTag(CloudSyncBottomSheet.TAG)
+        if (existing != null) return
+        CloudSyncBottomSheet.newInstance(provider, mode)
+            .show(childFragmentManager, CloudSyncBottomSheet.TAG)
+    }
+
+    private fun showRestoreSourceDialog() {
+        val options = arrayOf(
+            "Restore from Google Drive",
+            "Restore from OneDrive",
+            "Choose local .json file on phone"
+        )
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Restore Charging Log")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.RESTORE)
+                    1 -> openCloudSyncSheet(SyncProvider.ONEDRIVE, CloudSyncBottomSheet.Mode.RESTORE)
+                    else -> restoreBackupLauncher.launch(arrayOf("application/json", "*/*"))
+                }
+            }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun performSyncToUri(provider: SyncProvider, uri: Uri) {
+    private fun performDirectLocalBackup() {
         val ctx = requireContext()
-        setSyncButtonEnabled(provider, false)
+        setSyncButtonEnabled(SyncProvider.LOCAL, false)
         viewLifecycleOwner.lifecycleScope.launch {
             val outcome = runCatching {
-                SyncBackupManager.syncToUri(ctx, provider, uri, repository)
+                SyncBackupManager.syncToLocalDownloads(ctx, repository)
             }
             if (_binding == null) return@launch
-            setSyncButtonEnabled(provider, true)
+            setSyncButtonEnabled(SyncProvider.LOCAL, true)
             outcome.onSuccess { result ->
                 refreshSyncStatuses()
                 Snackbar.make(
                     binding.root,
-                    "Synced ${result.sessionCount} sessions to ${provider.displayName}",
-                    Snackbar.LENGTH_SHORT
+                    "Saved ${result.sessionCount} sessions to ${result.remotePath}",
+                    Snackbar.LENGTH_LONG
                 ).show()
             }.onFailure { err ->
-                // Stale or revoked SAF permission — reset so next tap prompts picker cleanly
-                SyncBackupManager.clearLinkedUri(ctx, provider)
+                Snackbar.make(
+                    binding.root,
+                    "Local save failed: ${err.localizedMessage ?: "storage unavailable"}",
+                    Snackbar.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun performLocalUriBackup(uri: Uri) {
+        val ctx = requireContext()
+        setSyncButtonEnabled(SyncProvider.LOCAL, false)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val outcome = runCatching {
+                SyncBackupManager.syncToUri(ctx, SyncProvider.LOCAL, uri, repository)
+            }
+            if (_binding == null) return@launch
+            setSyncButtonEnabled(SyncProvider.LOCAL, true)
+            outcome.onSuccess { result ->
                 refreshSyncStatuses()
                 Snackbar.make(
                     binding.root,
-                    "Sync failed (${err.localizedMessage ?: "re-pick destination"}): tap Sync to re-link",
+                    "Saved ${result.sessionCount} sessions to chosen file",
+                    Snackbar.LENGTH_SHORT
+                ).show()
+            }.onFailure { err ->
+                Snackbar.make(
+                    binding.root,
+                    "Save failed: ${err.localizedMessage ?: "error"}",
                     Snackbar.LENGTH_LONG
                 ).show()
             }
@@ -368,35 +493,43 @@ class SettingsFragment : Fragment() {
         val b = _binding ?: return
         val ctx = context ?: return
 
-        b.tvSyncGdriveStatus.text = buildProviderStatusText(
+        b.tvSyncGdriveStatus.text = buildCloudProviderStatusText(
             ctx,
             SyncProvider.GOOGLE_DRIVE,
-            defaultHint = "Google Account backup"
+            defaultHint = "Google Account cloud backup"
         )
-        b.tvSyncOnedriveStatus.text = buildProviderStatusText(
+        b.tvSyncOnedriveStatus.text = buildCloudProviderStatusText(
             ctx,
             SyncProvider.ONEDRIVE,
-            defaultHint = "Microsoft cloud backup"
+            defaultHint = "Microsoft OneDrive cloud backup"
         )
-        b.tvSyncLocalStatus.text = buildProviderStatusText(
-            ctx,
-            SyncProvider.LOCAL,
-            defaultHint = "Save JSON to Downloads or device"
-        )
+        val localLastSync = SyncBackupManager.getLastSyncTime(ctx, SyncProvider.LOCAL)
+        b.tvSyncLocalStatus.text = if (localLastSync > 0L) {
+            "${SyncBackupManager.formatLastSync(localLastSync)} • Downloads/BatteryTracker"
+        } else {
+            "Save directly to Downloads/BatteryTracker"
+        }
     }
 
-    private fun buildProviderStatusText(
+    private fun buildCloudProviderStatusText(
         context: Context,
         provider: SyncProvider,
         defaultHint: String
     ): String {
-        val linked = SyncBackupManager.getLinkedUri(context, provider) != null
+        val oauthEmail = CloudOAuthPkce.getSession(context, provider)?.accountEmail?.takeIf { it.isNotBlank() }
+        val phoneAccount = PhoneAccountDiscovery.getSelectedAccount(context, provider)?.name
+        val lastAccount = SyncBackupManager.getLastSyncAccount(context, provider).takeIf { it.isNotBlank() }
+        val deviceAccounts = PhoneAccountDiscovery.getDeviceAccounts(context, provider)
         val lastSync = SyncBackupManager.getLastSyncTime(context, provider)
         val formattedTime = SyncBackupManager.formatLastSync(lastSync)
+
+        val accountLabel = oauthEmail ?: phoneAccount ?: lastAccount
         return when {
-            lastSync > 0L && linked -> "Linked • Synced $formattedTime"
-            linked -> "Linked • Tap Sync to update"
-            else -> "$defaultHint • Not synced yet"
+            lastSync > 0L && accountLabel != null -> "$formattedTime • $accountLabel"
+            lastSync > 0L -> formattedTime
+            accountLabel != null -> "Account: $accountLabel • Ready to sync"
+            deviceAccounts.isNotEmpty() -> "${deviceAccounts.size} account(s) on phone • Tap Sync"
+            else -> "$defaultHint • Sign in to sync"
         }
     }
 

@@ -1,9 +1,13 @@
 package com.batterytracker.sync
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.db.ChargeTelemetryPoint
 import com.batterytracker.data.repository.ChargeRepository
@@ -11,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -30,7 +35,9 @@ data class BackupPayload(
 data class SyncResult(
     val sessionCount: Int,
     val telemetryCount: Int,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val remotePath: String = "",
+    val accountEmail: String = ""
 )
 
 object SyncBackupManager {
@@ -38,6 +45,7 @@ object SyncBackupManager {
     private const val PREFS_NAME = "battery_tracker_sync_prefs"
     private const val KEY_URI_PREFIX = "sync_uri_"
     private const val KEY_LAST_SYNC_PREFIX = "last_sync_"
+    private const val KEY_LAST_ACCOUNT_PREFIX = "last_account_"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -66,6 +74,32 @@ object SyncBackupManager {
 
     fun getLastSyncTime(context: Context, provider: SyncProvider): Long =
         prefs(context).getLong(KEY_LAST_SYNC_PREFIX + provider.key, 0L)
+
+    fun getLastSyncAccount(context: Context, provider: SyncProvider): String =
+        prefs(context).getString(KEY_LAST_ACCOUNT_PREFIX + provider.key, "").orEmpty()
+
+    fun recordLastSync(
+        context: Context,
+        provider: SyncProvider,
+        timestampMs: Long,
+        accountEmail: String = ""
+    ) {
+        prefs(context).edit()
+            .putLong(KEY_LAST_SYNC_PREFIX + provider.key, timestampMs)
+            .apply {
+                if (accountEmail.isNotBlank()) {
+                    putString(KEY_LAST_ACCOUNT_PREFIX + provider.key, accountEmail)
+                }
+            }
+            .apply()
+    }
+
+    fun clearCloudHistory(context: Context, provider: SyncProvider) {
+        prefs(context).edit()
+            .remove(KEY_LAST_SYNC_PREFIX + provider.key)
+            .remove(KEY_LAST_ACCOUNT_PREFIX + provider.key)
+            .apply()
+    }
 
     fun formatLastSync(timestampMs: Long): String {
         if (timestampMs <= 0L) return "Not synced yet"
@@ -171,16 +205,100 @@ object SyncBackupManager {
         return BackupPayload(exportedAt, sessions, telemetry)
     }
 
+    suspend fun syncToGoogleDrive(
+        context: Context,
+        repository: ChargeRepository,
+        accessToken: String,
+        accountEmail: String
+    ): SyncResult = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val (sessions, telemetry, json) = buildSerializedBackup(repository, now)
+        val uploaded = GoogleDriveApiClient.uploadBackup(accessToken, json)
+        recordLastSync(context, SyncProvider.GOOGLE_DRIVE, now, accountEmail)
+        SyncResult(sessions, telemetry, now, uploaded.remotePath, accountEmail)
+    }
+
+    suspend fun syncToOneDrive(
+        context: Context,
+        repository: ChargeRepository,
+        accessToken: String,
+        accountEmail: String
+    ): SyncResult = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val (sessions, telemetry, json) = buildSerializedBackup(repository, now)
+        val uploaded = OneDriveApiClient.uploadBackup(accessToken, json)
+        recordLastSync(context, SyncProvider.ONEDRIVE, now, accountEmail)
+        SyncResult(sessions, telemetry, now, uploaded.remotePath, accountEmail)
+    }
+
+    suspend fun restoreFromGoogleDrive(
+        accessToken: String,
+        repository: ChargeRepository
+    ): SyncResult = withContext(Dispatchers.IO) {
+        val jsonText = GoogleDriveApiClient.downloadLatestBackup(accessToken)
+        restoreFromJsonText(jsonText, repository)
+    }
+
+    suspend fun restoreFromOneDrive(
+        accessToken: String,
+        repository: ChargeRepository
+    ): SyncResult = withContext(Dispatchers.IO) {
+        val jsonText = OneDriveApiClient.downloadLatestBackup(accessToken)
+        restoreFromJsonText(jsonText, repository)
+    }
+
+    /**
+     * Saves JSON directly to Downloads/BatteryTracker without launching Android's file manager.
+     */
+    suspend fun syncToLocalDownloads(
+        context: Context,
+        repository: ChargeRepository
+    ): SyncResult = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val (sessions, telemetry, payload) = buildSerializedBackup(repository, now)
+        val fileName = defaultBackupFilename()
+        val displayPath: String
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/BatteryTracker")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val itemUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Could not create local backup file in Downloads")
+            resolver.openOutputStream(itemUri)?.use { out ->
+                out.write(payload.toByteArray(Charsets.UTF_8))
+                out.flush()
+            } ?: throw IllegalStateException("Could not write local backup stream")
+
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(itemUri, values, null, null)
+            displayPath = "Downloads/BatteryTracker/$fileName"
+        } else {
+            val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: context.filesDir
+            val folder = File(baseDir, "BatteryTracker").apply { mkdirs() }
+            val target = File(folder, fileName)
+            target.writeText(payload, Charsets.UTF_8)
+            displayPath = target.absolutePath
+        }
+
+        recordLastSync(context, SyncProvider.LOCAL, now)
+        SyncResult(sessions, telemetry, now, displayPath)
+    }
+
     suspend fun syncToUri(
         context: Context,
         provider: SyncProvider,
         uri: Uri,
         repository: ChargeRepository
     ): SyncResult = withContext(Dispatchers.IO) {
-        val sessions = repository.getAllSessionsOnce()
-        val telemetry = repository.getAllTelemetryOnce()
         val now = System.currentTimeMillis()
-        val payload = serializeBackupJson(sessions, telemetry, now)
+        val (sessions, telemetry, payload) = buildSerializedBackup(repository, now)
 
         val stream = context.contentResolver.openOutputStream(uri, "wt")
             ?: context.contentResolver.openOutputStream(uri, "w")
@@ -191,8 +309,8 @@ object SyncBackupManager {
             out.flush()
         }
 
-        prefs(context).edit().putLong(KEY_LAST_SYNC_PREFIX + provider.key, now).apply()
-        SyncResult(sessions.size, telemetry.size, now)
+        recordLastSync(context, provider, now)
+        SyncResult(sessions, telemetry, now)
     }
 
     suspend fun restoreFromUri(
@@ -203,7 +321,23 @@ object SyncBackupManager {
         val jsonText = context.contentResolver.openInputStream(uri)?.use {
             it.bufferedReader(Charsets.UTF_8).readText()
         } ?: throw IllegalStateException("Cannot read selected backup file")
+        restoreFromJsonText(jsonText, repository)
+    }
 
+    private suspend fun buildSerializedBackup(
+        repository: ChargeRepository,
+        nowMs: Long
+    ): Triple<Int, Int, String> {
+        val sessions = repository.getAllSessionsOnce()
+        val telemetry = repository.getAllTelemetryOnce()
+        val json = serializeBackupJson(sessions, telemetry, nowMs)
+        return Triple(sessions.size, telemetry.size, json)
+    }
+
+    internal suspend fun restoreFromJsonText(
+        jsonText: String,
+        repository: ChargeRepository
+    ): SyncResult = withContext(Dispatchers.IO) {
         val payload = parseBackupJson(jsonText)
         val existingSessions = repository.getAllSessionsOnce()
         val existingByStart = existingSessions.associateBy { it.startTime }
