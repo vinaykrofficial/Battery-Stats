@@ -19,18 +19,15 @@ import com.batterytracker.databinding.FragmentGraphBinding
 import com.batterytracker.ui.MainActivity
 import com.batterytracker.ui.SharedCalendarViewModel
 import com.batterytracker.utils.BatteryUtils
+import com.batterytracker.utils.MotionUtils
 import com.batterytracker.utils.ThemeManager
 import com.github.mikephil.charting.animation.Easing
 import com.github.mikephil.charting.components.Legend
 import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.components.YAxis
-import com.github.mikephil.charting.data.BarData
-import com.github.mikephil.charting.data.BarDataSet
-import com.github.mikephil.charting.data.BarEntry
 import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.LineData
 import com.github.mikephil.charting.data.LineDataSet
-import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import com.github.mikephil.charting.formatter.ValueFormatter
 import com.github.mikephil.charting.highlight.Highlight
 import com.github.mikephil.charting.listener.OnChartValueSelectedListener
@@ -53,6 +50,7 @@ class GraphFragment : Fragment() {
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private var currentCurvePoints: List<ChargeTelemetryPoint> = emptyList()
     private var lastChipRenderKey: String? = null
+    private var selectedDailyBarDate: String? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -74,6 +72,10 @@ class GraphFragment : Fragment() {
     }
 
     private fun setupCurveControls() {
+        MotionUtils.applyTactilePress(binding.btnSyncCalendar)
+        MotionUtils.applyTactilePress(binding.btnPrevCurveDay)
+        MotionUtils.applyTactilePress(binding.btnNextCurveDay)
+
         binding.btnSyncCalendar.setOnClickListener {
             (activity as? MainActivity)?.navigateToTab(R.id.calendarFragment)
         }
@@ -187,6 +189,9 @@ class GraphFragment : Fragment() {
     }
 
     private fun setupRangeChips() {
+        MotionUtils.applyTactilePress(binding.chip7days)
+        MotionUtils.applyTactilePress(binding.chip14days)
+        MotionUtils.applyTactilePress(binding.chip30days)
         binding.chip7days.setOnClickListener { viewModel.setRange(7) }
         binding.chip14days.setOnClickListener { viewModel.setRange(14) }
         binding.chip30days.setOnClickListener { viewModel.setRange(30) }
@@ -216,43 +221,39 @@ class GraphFragment : Fragment() {
     }
 
     private fun setupDailyChart() {
-        val ctx = requireContext()
-        val secondaryColor = ThemeManager.resolveColor(ctx, R.attr.btTextSecondary)
-        val gridColor = ThemeManager.resolveColor(ctx, R.attr.btChartGrid)
-
-        binding.chartDaily.apply {
-            setBackgroundColor(Color.TRANSPARENT)
-            description.isEnabled = false
-            legend.isEnabled = false
-            setTouchEnabled(true)
-            setPinchZoom(false)
-            isDoubleTapToZoomEnabled = false
-            setDrawGridBackground(false)
-            setDrawBorders(false)
-            setFitBars(true)
-            setNoDataText("No charging sessions recorded yet")
-            setNoDataTextColor(secondaryColor)
-
-            xAxis.apply {
-                position = XAxis.XAxisPosition.BOTTOM
-                setDrawGridLines(false)
-                setDrawAxisLine(false)
-                textColor = secondaryColor
-                textSize = 10f
-                granularity = 1f
+        MotionUtils.applyTactilePress(binding.tvDailySelectedDetail)
+        binding.chartDaily.onDaySelected = { stat ->
+            _binding?.let { b ->
+                if (stat == null) {
+                    selectedDailyBarDate = null
+                    b.tvDailySelectedDetail.text = "Tap or slide any bar to inspect daily summary"
+                } else {
+                    selectedDailyBarDate = stat.date
+                    val niceDate = BatteryUtils.shortDayAndDateLabel(stat.date)
+                    if (stat.count == 0) {
+                        b.tvDailySelectedDetail.text = "$niceDate • 0 recharges recorded"
+                    } else {
+                        val dur = formatMinutesSummary(stat.totalDurationMs)
+                        val countWord = if (stat.count == 1) "1 recharge" else "${stat.count} recharges"
+                        b.tvDailySelectedDetail.text =
+                            "$niceDate • $countWord • +${stat.totalGainPercent}% • $dur  → Curve"
+                    }
+                }
             }
-
-            axisLeft.apply {
-                setDrawGridLines(true)
-                this.gridColor = gridColor
-                setDrawAxisLine(false)
-                textColor = secondaryColor
-                textSize = 10f
-                axisMinimum = 0f
-                granularity = 1f
+        }
+        binding.tvDailySelectedDetail.setOnClickListener {
+            selectedDailyBarDate?.let { date ->
+                sharedCalendarViewModel.selectDate(date, null)
             }
+        }
+    }
 
-            axisRight.isEnabled = false
+    private fun formatMinutesSummary(durationMs: Long): String {
+        val totalMin = (durationMs / 60_000L).toInt().coerceAtLeast(0)
+        return when {
+            totalMin < 1 -> "<1m"
+            totalMin < 60 -> "${totalMin}m"
+            else -> "${totalMin / 60}h ${totalMin % 60}m"
         }
     }
 
@@ -307,7 +308,7 @@ class GraphFragment : Fragment() {
         }
 
         viewModel.graphState.observe(viewLifecycleOwner) { state ->
-            updateDailyBarChart(state.dailyCounts, state.days)
+            updateDailyBarChart(state.dailyStats, state.days)
             binding.timelineView.submitData(state.dateList, state.sessions)
         }
     }
@@ -425,49 +426,21 @@ class GraphFragment : Fragment() {
         }
     }
 
-    private fun updateDailyBarChart(counts: List<Pair<String, Int>>, days: Int) {
-        val ctx = requireContext()
-        val greenColor = ThemeManager.resolveColor(ctx, R.attr.btAccentGreen)
-        val blueColor = ThemeManager.resolveColor(ctx, R.attr.btAccentBlue)
-        val secondaryColor = ThemeManager.resolveColor(ctx, R.attr.btTextSecondary)
-
-        val totalCount = counts.sumOf { it.second }
+    private fun updateDailyBarChart(stats: List<DailyRechargeChartView.DailyBarStat>, days: Int) {
+        val totalCount = stats.sumOf { it.count }
         val avg = if (days > 0) totalCount.toFloat() / days else 0f
+        val peak = stats.maxOfOrNull { it.count } ?: 0
+
         binding.tvAvgCharges.text =
             String.format(Locale.getDefault(), "%d total • avg %.1f/day", totalCount, avg)
+        binding.tvPeakCharges.text = "Peak $peak"
 
-        val entries = counts.mapIndexed { index, (_, count) ->
-            BarEntry(index.toFloat(), count.toFloat())
-        }
-        val labels = counts.map { (date, _) ->
-            if (days <= 7) BatteryUtils.dayLabel(date) else BatteryUtils.shortDayAndDateLabel(date)
-        }
-
-        val dataSet = BarDataSet(entries, "Charges").apply {
-            setGradientColor(greenColor, blueColor)
-            valueTextColor = secondaryColor
-            valueTextSize = 10f
-            valueFormatter = object : ValueFormatter() {
-                override fun getFormattedValue(value: Float): String {
-                    val intVal = value.toInt()
-                    return if (intVal > 0) intVal.toString() else ""
-                }
-            }
-        }
-
-        binding.chartDaily.apply {
-            xAxis.valueFormatter = IndexAxisValueFormatter(labels)
-            xAxis.labelCount = if (days <= 7) 7 else 6
-            data = BarData(dataSet).apply {
-                barWidth = if (days <= 7) 0.55f else 0.7f
-            }
-            animateY(360, Easing.EaseOutCubic)
-            invalidate()
-        }
+        binding.chartDaily.submitStats(stats)
     }
 
     override fun onDestroyView() {
         lastChipRenderKey = null
+        selectedDailyBarDate = null
         super.onDestroyView()
         _binding = null
     }

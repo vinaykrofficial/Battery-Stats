@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
 data class GraphUiState(
     val days: Int,
     val dateList: List<String>,
-    val dailyCounts: List<Pair<String, Int>>,
+    val dailyStats: List<DailyRechargeChartView.DailyBarStat>,
     val sessions: List<ChargeSession>
 )
 
@@ -40,12 +40,11 @@ class GraphViewModel(private val repository: ChargeRepository) : ViewModel() {
         val dateList = (days - 1 downTo 0).map { offset -> BatteryUtils.dateMinusDays(offset) }
 
         repository.getSessionsInRange(queryStartDate, endDate).map { allSessions ->
-            val countsByDate = allSessions.groupBy { it.date }.mapValues { it.value.size }
-            val dailyCounts = dateList.map { date -> date to (countsByDate[date] ?: 0) }
+            val dailyStats = computeDailyStats(dateList, allSessions, days, endDate)
             GraphUiState(
                 days = days,
                 dateList = dateList,
-                dailyCounts = dailyCounts,
+                dailyStats = dailyStats,
                 sessions = allSessions
             )
         }.asLiveData()
@@ -82,6 +81,40 @@ class GraphViewModel(private val repository: ChargeRepository) : ViewModel() {
     }
 
     companion object {
+        fun computeDailyStats(
+            dateList: List<String>,
+            sessions: List<ChargeSession>,
+            days: Int,
+            todayDate: String,
+            nowMs: Long = System.currentTimeMillis()
+        ): List<DailyRechargeChartView.DailyBarStat> {
+            val grouped = sessions.groupBy { it.date }
+            return dateList.map { date ->
+                val daySessions = grouped[date].orEmpty()
+                val totalGain = daySessions.sumOf { s ->
+                    val end = s.endPercent ?: s.startPercent
+                    (end - s.startPercent).coerceAtLeast(0)
+                }
+                val totalDurationMs = daySessions.sumOf { s ->
+                    val endT = s.endTime ?: nowMs
+                    (endT - s.startTime).coerceAtLeast(0L)
+                }
+                val shortLabel = if (days <= 7) {
+                    BatteryUtils.dayLabel(date)
+                } else {
+                    BatteryUtils.shortDayAndDateLabel(date)
+                }
+                DailyRechargeChartView.DailyBarStat(
+                    date = date,
+                    shortLabel = shortLabel,
+                    count = daySessions.size,
+                    totalGainPercent = totalGain,
+                    totalDurationMs = totalDurationMs,
+                    isToday = (date == todayDate)
+                )
+            }
+        }
+
         fun aggregateTelemetryByPercent(points: List<ChargeTelemetryPoint>): List<ChargeTelemetryPoint> {
             if (points.isEmpty()) return emptyList()
             return points
