@@ -27,6 +27,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.onboarding.OnboardingActivity"
+            android:exported="false"
+            android:theme="@style/Theme.BatteryTracker" />
+
         <service
             android:name=".service.ChargingService"
             android:exported="false"

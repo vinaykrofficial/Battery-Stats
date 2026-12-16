@@ -25,6 +25,7 @@ object ThemeManager {
     private const val KEY_THEME_MODE = "theme_base_mode"
     private const val KEY_AMOLED = "amoled_dark_enabled"
     private const val KEY_AUTO_TRACK = "auto_track_enabled"
+    private const val KEY_ONBOARDING_DONE = "onboarding_completed"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -51,6 +52,13 @@ object ThemeManager {
 
     fun setAutoTrackEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_AUTO_TRACK, enabled).apply()
+    }
+
+    fun hasCompletedOnboarding(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ONBOARDING_DONE, false)
+
+    fun setOnboardingCompleted(context: Context, completed: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ONBOARDING_DONE, completed).apply()
     }
 
     fun applyAppNightMode(context: Context) {

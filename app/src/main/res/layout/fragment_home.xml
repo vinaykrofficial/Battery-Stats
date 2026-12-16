@@ -160,6 +160,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFamily="sans-serif-light"
+                            android:fontFeatureSettings="tnum"
                             android:includeFontPadding="false"
                             android:text="0"
                             android:textColor="?attr/btTextPrimary"
@@ -181,13 +182,10 @@
                             android:layout_height="1dp"
                             android:layout_weight="1" />
 
-                        <ImageView
-                            android:id="@+id/iv_bolt_icon"
-                            android:layout_width="54dp"
-                            android:layout_height="54dp"
-                            android:alpha="0.18"
-                            android:contentDescription="@null"
-                            android:src="@drawable/ic_lightning" />
+                        <com.batterytracker.ui.home.AnimatedBatteryView
+                            android:id="@+id/animated_battery_view"
+                            android:layout_width="68dp"
+                            android:layout_height="100dp" />
                     </LinearLayout>
 
                     <!-- Gradient Progress Bar -->
@@ -458,12 +456,20 @@
                     android:orientation="vertical"
                     android:padding="32dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="10dp"
-                        android:text="🔋"
-                        android:textSize="36sp" />
+                    <FrameLayout
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@drawable/bg_badge">
+
+                        <ImageView
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_battery_outline"
+                            app:tint="?attr/btAccentGreen" />
+                    </FrameLayout>
 
                     <TextView
                         android:layout_width="wrap_content"

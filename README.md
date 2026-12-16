@@ -20,29 +20,35 @@ A modern Android app that automatically tracks every battery recharge session �
 - **Automatic Charge Detection**:
   - Detects `ACTION_POWER_CONNECTED` and `ACTION_POWER_DISCONNECTED` via `ChargingReceiver` and `ChargingService` (foreground service with live charging notification), plus `BootReceiver` recovery across reboots.
 - **Home Dashboard & Calendar Charge Log**:
-  - Animated battery percentage readout, gradient progress bar, today's charge count & net `%` gained, and swipe-to-delete session cards with Undo.
+  - Live **Animated Battery View** inside Home that dynamically adapts to charging (liquid wave + rising bubbles + pulsing bolt) and discharging (amber/red level + downward flow chevron).
+  - Tabular battery percentage readout (`tnum`), gradient progress bar, today's charge count & net `%` gained, and persistent **Today's Sessions** log on Home (delete remains available from Calendar Day Detail if needed).
   - Interactive monthly calendar (`kizitonwose/calendar`) with charged-day indicators, dynamic monthly totals, and day-detail bottom sheets.
+- **First-Time Onboarding Walkthrough**:
+  - 4-page animated onboarding flow introducing auto-tracking, Power telemetry, Visual timelines, and Cloud Sync/Themes (replayable anytime via **Settings → Replay App Intro**).
 - **24-Hour Charging Timeline & Daily Count**:
   - **7 / 14 / 30 Days** bar chart and an interactive **24-Hour Charging Timeline** showing exact start time and duration for every session.
-- **Themes, In-App Updater & Export**:
+- **UI & Motion**:
+  - Spring-eased card reveals, tactile press feedback, tabular numeral telemetry alignment (`tnum`), custom vector icon set, and 120Hz high-refresh-rate smoothness.
+- **Cloud & Local Sync + Themes & In-App Updater**:
+  - **Google Drive**, **Microsoft OneDrive**, and **Local Phone Storage** JSON backup sync with brand vector logos and **Restore from Backup (`.json`)**, plus **CSV export**.
   - **System Default**, **Light Mode**, **Dark Mode**, and **AMOLED Pure Black (`#000000`)** toggle.
   - **In-App Update Checker & Installer** (checks GitHub Releases, downloads the APK with live progress, and launches the Android installer directly inside the app).
-  - Developer card (**Vinay Kumar / @vinaykrofficial**), GitHub link, and **CSV export**.
+  - Developer card (**Vinay Kumar / @vinaykrofficial**) and GitHub link.
 
 ---
 
 ## Screenshots
 
-| Home (Light) | Power Dashboard | 0–100% Current & Voltage | Calendar & Day Sheet | Settings & Updates |
+| Onboarding Intro | Home (Charging) | Home (Discharging) | Power Dashboard | Cloud & Local Sync |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/home-light.png" width="160" alt="Home Light"/> | <img src="docs/screenshots/power-dashboard.png" width="160" alt="Charging Dashboard"/> | <img src="docs/screenshots/curve-graph.png" width="160" alt="0-100% Curve"/> | <img src="docs/screenshots/calendar-sheet.png" width="160" alt="Calendar Sheet"/> | <img src="docs/screenshots/settings-amoled.png" width="160" alt="Settings AMOLED"/> |
+| <img src="docs/screenshots/onboarding-intro.png" width="160" alt="Onboarding Intro"/> | <img src="docs/screenshots/home-light.png" width="160" alt="Home Charging"/> | <img src="docs/screenshots/home-discharging.png" width="160" alt="Home Discharging"/> | <img src="docs/screenshots/power-dashboard.png" width="160" alt="Charging Dashboard"/> | <img src="docs/screenshots/settings-sync.png" width="160" alt="Cloud & Local Sync"/> |
 
 ---
 
 ## Tech Stack
 
 - **Language**: Kotlin
-- **UI**: Material Design 3, ViewBinding, Navigation Component, `SwipeRefreshLayout`, custom Canvas `ChargingTimelineView`
+- **UI**: Material Design 3, ViewBinding, ViewPager2, Navigation Component, `SwipeRefreshLayout`, custom Canvas `AnimatedBatteryView`, `BatteryFlowAnimationView`, `OnboardingIllustrationView`, and `ChargingTimelineView`
 - **Database**: Room (`SQLite`) with KSP + Kotlin Coroutines & Flow (`ChargeSession` + `ChargeTelemetryPoint`)
 - **Charts & Calendar**: [MPAndroidChart](https://github.com/PhilJay/MPAndroidChart) (`v3.1.0`) & [kizitonwose/Calendar](https://github.com/kizitonwose/Calendar) (`2.5.0`)
 

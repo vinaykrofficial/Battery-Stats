@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:paddingHorizontal="12dp">
+
+    <com.batterytracker.ui.onboarding.OnboardingIllustrationView
+        android:id="@+id/illustration_view"
+        android:layout_width="240dp"
+        android:layout_height="240dp"
+        android:layout_marginBottom="28dp" />
+
+    <TextView
+        android:id="@+id/tv_onboarding_kicker"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_badge"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="5dp"
+        android:text="AUTOMATIC TRACKING"
+        android:textColor="?attr/btAccentGreen"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tv_onboarding_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:gravity="center"
+        android:text="Every Recharge, Logged"
+        android:textColor="?attr/btTextPrimary"
+        android:textSize="26sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tv_onboarding_desc"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:lineSpacingExtra="4dp"
+        android:text="Automatically records start time, end time, before &amp; after %, and power source whenever you plug in."
+        android:textColor="?attr/btTextSecondary"
+        android:textSize="15sp" />
+
+</LinearLayout>

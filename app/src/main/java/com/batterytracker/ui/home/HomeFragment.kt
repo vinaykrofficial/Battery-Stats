@@ -11,13 +11,10 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.batterytracker.R
 import com.batterytracker.data.db.ChargeDatabase
 import com.batterytracker.data.db.ChargeSession
@@ -26,8 +23,9 @@ import com.batterytracker.databinding.FragmentHomeBinding
 import com.batterytracker.service.ChargingService
 import com.batterytracker.ui.MainActivity
 import com.batterytracker.utils.BatteryUtils
+import com.batterytracker.utils.ChargingTechDetector
+import com.batterytracker.utils.MotionUtils
 import com.batterytracker.utils.ThemeManager
-import com.google.android.material.snackbar.Snackbar
 
 class HomeFragment : Fragment() {
 
@@ -45,7 +43,6 @@ class HomeFragment : Fragment() {
     private var lastPlugged: Int = -1
     private var currentActiveSession: ChargeSession? = null
     private var dotPulseAnimator: ObjectAnimator? = null
-    private var boltPulseAnimator: ObjectAnimator? = null
     private var percentAnimator: ValueAnimator? = null
     private var batteryReceiverRegistered = false
 
@@ -70,6 +67,9 @@ class HomeFragment : Fragment() {
         binding.tvGreeting.text = BatteryUtils.getGreeting()
         binding.tvDate.text = BatteryUtils.formatHeaderDate()
 
+        MotionUtils.applyTactilePress(binding.btnQuickSettings)
+        MotionUtils.applyTactilePress(binding.llTodayBadge)
+
         binding.btnQuickSettings.setOnClickListener {
             (activity as? MainActivity)?.navigateToTab(R.id.settingsFragment)
         }
@@ -78,7 +78,6 @@ class HomeFragment : Fragment() {
         }
 
         setupRecyclerView()
-        setupSwipeToDelete()
         observeData()
 
         binding.swipeRefresh.setOnRefreshListener {
@@ -87,10 +86,12 @@ class HomeFragment : Fragment() {
         }
 
         refreshBatterySnapshot()
+        MotionUtils.staggerEnter(binding.cardBattery, binding.rvSessions)
     }
 
     override fun onResume() {
         super.onResume()
+        binding.animatedBatteryView.startAnimation()
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         ContextCompat.registerReceiver(
             requireContext(),
@@ -104,6 +105,7 @@ class HomeFragment : Fragment() {
 
     override fun onPause() {
         super.onPause()
+        binding.animatedBatteryView.stopAnimation()
         if (batteryReceiverRegistered) {
             try {
                 requireContext().unregisterReceiver(batteryReceiver)
@@ -135,6 +137,13 @@ class HomeFragment : Fragment() {
         if (isCharging && ThemeManager.isAutoTrackEnabled(requireContext()) && currentActiveSession == null) {
             ChargingService.start(requireContext(), forceNew = false)
         }
+
+        val telemetry = ChargingTechDetector.readLiveTelemetry(requireContext(), intent)
+        binding.animatedBatteryView.updateState(
+            isCharging = isCharging,
+            percent = batteryPct,
+            watts = telemetry.powerWatts
+        )
 
         if (batteryPct != displayedPercent) {
             val startPct = if (displayedPercent >= 0) displayedPercent else batteryPct
@@ -195,8 +204,8 @@ class HomeFragment : Fragment() {
             return
         }
         percentAnimator = ValueAnimator.ofInt(from, to).apply {
-            duration = 450
-            interpolator = DecelerateInterpolator()
+            duration = 400
+            interpolator = MotionUtils.EASE_OUT_EXPO
             addUpdateListener { anim ->
                 _binding?.tvBatteryPercent?.text = anim.animatedValue.toString()
             }
@@ -211,8 +220,8 @@ class HomeFragment : Fragment() {
         fill.animate().cancel()
         fill.animate()
             .scaleX(targetScale)
-            .setDuration(450)
-            .setInterpolator(DecelerateInterpolator(2f))
+            .setDuration(420)
+            .setInterpolator(MotionUtils.EASE_OUT_EXPO)
             .start()
     }
 
@@ -224,21 +233,12 @@ class HomeFragment : Fragment() {
             repeatMode = ObjectAnimator.REVERSE
             start()
         }
-        boltPulseAnimator = ObjectAnimator.ofFloat(binding.ivBoltIcon, "alpha", 0.25f, 0.95f).apply {
-            duration = 750
-            repeatCount = ObjectAnimator.INFINITE
-            repeatMode = ObjectAnimator.REVERSE
-            start()
-        }
     }
 
     private fun stopPulseAnimations() {
         dotPulseAnimator?.cancel()
         dotPulseAnimator = null
-        boltPulseAnimator?.cancel()
-        boltPulseAnimator = null
         _binding?.vStatusDot?.alpha = 1f
-        _binding?.ivBoltIcon?.alpha = 0.18f
     }
 
     private fun setupRecyclerView() {
@@ -248,32 +248,6 @@ class HomeFragment : Fragment() {
             adapter = sessionAdapter
             setItemViewCacheSize(10)
         }
-    }
-
-    private fun setupSwipeToDelete() {
-        val itemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
-            0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT
-        ) {
-            override fun onMove(
-                recyclerView: RecyclerView,
-                viewHolder: RecyclerView.ViewHolder,
-                target: RecyclerView.ViewHolder
-            ): Boolean = false
-
-            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-                val position = viewHolder.bindingAdapterPosition
-                if (position == RecyclerView.NO_POSITION) return
-                val session = sessionAdapter.getItemAt(position)
-                viewModel.deleteSession(session.id)
-
-                Snackbar.make(binding.root, R.string.session_deleted, Snackbar.LENGTH_LONG)
-                    .setAction(R.string.undo) {
-                        viewModel.restoreSession(session)
-                    }
-                    .show()
-            }
-        })
-        itemTouchHelper.attachToRecyclerView(binding.rvSessions)
     }
 
     private fun observeData() {
@@ -303,6 +277,10 @@ class HomeFragment : Fragment() {
         percentAnimator?.cancel()
         percentAnimator = null
         stopPulseAnimations()
+        // Reset cached view state so returning to Home always repaints the newly inflated view
+        displayedPercent = -1
+        lastIsCharging = null
+        lastPlugged = -1
         super.onDestroyView()
         _binding = null
     }

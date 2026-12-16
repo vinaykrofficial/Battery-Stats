@@ -1,6 +1,7 @@
 package com.batterytracker.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -19,6 +20,7 @@ import com.batterytracker.BuildConfig
 import com.batterytracker.R
 import com.batterytracker.databinding.ActivityMainBinding
 import com.batterytracker.service.ChargingService
+import com.batterytracker.ui.onboarding.OnboardingActivity
 import com.batterytracker.update.AppUpdateManager
 import com.batterytracker.update.UpdateCheckResult
 import com.batterytracker.update.UpdateUiController
@@ -45,6 +47,13 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyActivityTheme(this)
         super.onCreate(savedInstanceState)
+
+        if (!ThemeManager.hasCompletedOnboarding(this)) {
+            startActivity(Intent(this, OnboardingActivity::class.java))
+            finish()
+            return
+        }
+
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         enableHighRefreshRate()

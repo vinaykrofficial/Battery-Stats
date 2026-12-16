@@ -21,6 +21,9 @@ interface ChargeTelemetryDao {
     @Query("SELECT * FROM charge_telemetry_points WHERE sessionId = :sessionId ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLatestPointForSession(sessionId: Long): ChargeTelemetryPoint?
 
+    @Query("SELECT * FROM charge_telemetry_points ORDER BY timestamp ASC")
+    suspend fun getAllTelemetryOnce(): List<ChargeTelemetryPoint>
+
     @Query("DELETE FROM charge_telemetry_points")
     suspend fun deleteAll()
 }
