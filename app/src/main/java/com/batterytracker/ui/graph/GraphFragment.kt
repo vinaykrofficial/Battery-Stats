@@ -54,9 +54,9 @@ class GraphFragment : Fragment() {
         )
     }
 
-    private enum class SectionFilter { ALL, USAGE, CHARGING }
+    private enum class SectionFilter { USAGE, CHARGING }
     private enum class RunsFilter { ALL_UNPLUGS, FROM_100 }
-    private var currentSectionFilter = SectionFilter.ALL
+    private var currentSectionFilter = SectionFilter.USAGE
     private var currentRunsFilter = RunsFilter.ALL_UNPLUGS
     private var latestUsageState: UsageAndHealthUiState? = null
 
@@ -91,14 +91,12 @@ class GraphFragment : Fragment() {
     }
 
     private fun setupSectionFilter() {
-        MotionUtils.applyTactilePress(binding.chipSectionAll)
         MotionUtils.applyTactilePress(binding.chipSectionUsage)
         MotionUtils.applyTactilePress(binding.chipSectionCharging)
         MotionUtils.applyTactilePress(binding.btnUsageAccessBanner)
         MotionUtils.applyTactilePress(binding.chipRunsAll)
         MotionUtils.applyTactilePress(binding.chipRunsFull)
 
-        binding.chipSectionAll.setOnClickListener { applySectionFilter(SectionFilter.ALL) }
         binding.chipSectionUsage.setOnClickListener { applySectionFilter(SectionFilter.USAGE) }
         binding.chipSectionCharging.setOnClickListener { applySectionFilter(SectionFilter.CHARGING) }
         binding.chipRunsAll.setOnClickListener { applyRunsFilter(RunsFilter.ALL_UNPLUGS) }
@@ -141,15 +139,14 @@ class GraphFragment : Fragment() {
     private fun applySectionFilter(filter: SectionFilter) {
         currentSectionFilter = filter
         binding.llSectionUsageHealth.visibility =
-            if (filter == SectionFilter.ALL || filter == SectionFilter.USAGE) View.VISIBLE else View.GONE
+            if (filter == SectionFilter.USAGE) View.VISIBLE else View.GONE
         binding.llSectionChargeGraphs.visibility =
-            if (filter == SectionFilter.ALL || filter == SectionFilter.CHARGING) View.VISIBLE else View.GONE
+            if (filter == SectionFilter.CHARGING) View.VISIBLE else View.GONE
 
         val ctx = requireContext()
         val green = ThemeManager.resolveColor(ctx, R.attr.btAccentGreen)
         val secondary = ThemeManager.resolveColor(ctx, R.attr.btTextSecondary)
         listOf(
-            SectionFilter.ALL to binding.chipSectionAll,
             SectionFilter.USAGE to binding.chipSectionUsage,
             SectionFilter.CHARGING to binding.chipSectionCharging
         ).forEach { (key, chip) ->
@@ -534,8 +531,14 @@ class GraphFragment : Fragment() {
             "Grant Usage Access in Settings to view app drain share."
         }
         val blue = ThemeManager.resolveColor(ctx, R.attr.btAccentBlue)
+        val pm = ctx.packageManager
         appList.forEach { app ->
             val row = ItemUsageAppRowBinding.inflate(layoutInflater, b.llAppDrainList, false)
+            row.vRowIndicator.visibility = View.GONE
+            row.ivRowAppIcon.visibility = View.VISIBLE
+            val iconDrawable = runCatching { pm.getApplicationIcon(app.packageName) }
+                .getOrElse { pm.defaultActivityIcon }
+            row.ivRowAppIcon.setImageDrawable(iconDrawable)
             row.tvRowTitle.text = app.appName
             row.tvRowSubtitle.text = "${BatteryUtils.formatSpacedDuration(app.foregroundMs)} active"
             row.tvRowValue.text = String.format(Locale.getDefault(), "%.0f%% • %d mAh", app.sharePercent, app.estimatedMah)

@@ -32,54 +32,36 @@
             android:textSize="14sp" />
 
         <!-- Section Filter Pills -->
-        <HorizontalScrollView
-            android:layout_width="match_parent"
+        <LinearLayout
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:scrollbars="none">
+            android:orientation="horizontal">
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/chip_section_usage"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_chip_active"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp"
+                android:text="Vitals &amp; Drain"
+                android:textColor="?attr/btAccentGreen"
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/chip_section_all"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
-                    android:background="@drawable/bg_chip_active"
-                    android:paddingHorizontal="16dp"
-                    android:paddingVertical="8dp"
-                    android:text="All Insights"
-                    android:textColor="?attr/btAccentGreen"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/chip_section_usage"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
-                    android:background="@drawable/bg_chip_inactive"
-                    android:paddingHorizontal="16dp"
-                    android:paddingVertical="8dp"
-                    android:text="Vitals &amp; Drain"
-                    android:textColor="?attr/btTextSecondary"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/chip_section_charging"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_chip_inactive"
-                    android:paddingHorizontal="16dp"
-                    android:paddingVertical="8dp"
-                    android:text="Charge Curves"
-                    android:textColor="?attr/btTextSecondary"
-                    android:textSize="13sp" />
-            </LinearLayout>
-        </HorizontalScrollView>
+            <TextView
+                android:id="@+id/chip_section_charging"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_chip_inactive"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp"
+                android:text="Charge Curves"
+                android:textColor="?attr/btTextSecondary"
+                android:textSize="13sp" />
+        </LinearLayout>
 
         <!-- SECTION 1: DISCHARGE TELEMETRY, CELL VITALS & APP DRAIN -->
         <LinearLayout

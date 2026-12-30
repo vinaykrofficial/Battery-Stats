@@ -17,6 +17,15 @@
         android:layout_marginEnd="10dp"
         android:background="@drawable/bg_session_start_indicator" />
 
+    <ImageView
+        android:id="@+id/iv_row_app_icon"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginEnd="11dp"
+        android:contentDescription="@null"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
