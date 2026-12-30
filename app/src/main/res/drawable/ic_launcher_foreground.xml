@@ -1,13 +1,120 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Symmetrical ECG / Power Pulse Waveform (inside safe 72dp core x:20..88) -->
     <path
-        android:fillColor="#1A00E676"
-        android:pathData="M54,54m-32,0a32,32 0,1 1,64 0a32,32 0,1 1,-64 0" />
+        android:fillColor="#00000000"
+        android:pathData="M20,62.5 L31,62.5 L33.5,56 L35.5,69.5 L38,49.5 L40.5,71 L43,59 L45,62.5 M63,62.5 L65,59 L67.5,71 L70,49.5 L72.5,69.5 L74.5,56 L77,62.5 L88,62.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.35">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="88"
+                android:endY="62.5"
+                android:startX="20"
+                android:startY="62.5"
+                android:type="linear">
+                <item android:color="#2236C987" android:offset="0" />
+                <item android:color="#FF47DF9B" android:offset="0.28" />
+                <item android:color="#FF8EF7C6" android:offset="0.5" />
+                <item android:color="#FF47DF9B" android:offset="0.72" />
+                <item android:color="#2236C987" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Battery Terminal Cap -->
+    <path android:pathData="M48.5,27.5 L59.5,27.5 A1.5,1.5 0 0 1 61,29 L61,32 L47,32 L47,29 A1.5,1.5 0 0 1 48.5,27.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="61"
+                android:endY="32"
+                android:startX="47"
+                android:startY="27.5"
+                android:type="linear">
+                <item android:color="#FF9BF6C8" android:offset="0" />
+                <item android:color="#FF24D683" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Outer Battery Casing Frame -->
+    <path android:pathData="M46,31.5 L62,31.5 A5.5,5.5 0 0 1 67.5,37 L67.5,75.5 A5.5,5.5 0 0 1 62,81 L46,81 A5.5,5.5 0 0 1 40.5,75.5 L40.5,37 A5.5,5.5 0 0 1 46,31.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="81"
+                android:startX="54"
+                android:startY="31.5"
+                android:type="linear">
+                <item android:color="#FF9DF7CA" android:offset="0" />
+                <item android:color="#FF0EC56E" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Dark Chamber Interior -->
     <path
-        android:fillColor="#00E676"
-        android:pathData="M58,28L38,56H52L49,80L70,51H55.5L58,28Z" />
+        android:fillColor="#111820"
+        android:pathData="M46,34.5 L62,34.5 A2.8,2.8 0 0 1 64.8,37.3 L64.8,75.2 A2.8,2.8 0 0 1 62,78 L46,78 A2.8,2.8 0 0 1 43.2,75.2 L43.2,37.3 A2.8,2.8 0 0 1 46,34.5 Z" />
+
+    <!-- Liquid Emerald Fill -->
+    <path android:pathData="M44.2,41 L63.8,41 L63.8,74.5 A2.2,2.2 0 0 1 61.6,76.7 L46.4,76.7 A2.2,2.2 0 0 1 44.2,74.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="76.7"
+                android:startX="54"
+                android:startY="41"
+                android:type="linear">
+                <item android:color="#FF22E689" android:offset="0" />
+                <item android:color="#FF09A35B" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle Vertical Highlight Sheen -->
+    <path
+        android:fillColor="#48E6FFF2"
+        android:pathData="M45.6,37 L47.6,37 A0.8,0.8 0 0 1 48.4,37.8 L48.4,74 A0.8,0.8 0 0 1 47.6,74.8 L45.6,74.8 A0.8,0.8 0 0 1 44.8,74 L44.8,37.8 A0.8,0.8 0 0 1 45.6,37 Z" />
+
+    <!-- Central Lightning Bolt -->
+    <path
+        android:fillColor="#F0FFF7"
+        android:pathData="M56.2,44.5 L48.4,57.2 L53.6,57.2 L51.8,68.2 L59.6,55 L54.4,55 Z" />
+
+    <!-- Top-left 3 Telemetry Bars -->
+    <path android:fillColor="#84ECBA" android:pathData="M26,35.5 L35,35.5 A0.7,0.7 0 0 1 35.7,36.2 A0.7,0.7 0 0 1 35,36.9 L26,36.9 A0.7,0.7 0 0 1 25.3,36.2 A0.7,0.7 0 0 1 26,35.5 Z" />
+    <path android:fillColor="#68868E" android:pathData="M26,38.2 L32.2,38.2 A0.65,0.65 0 0 1 32.85,38.85 A0.65,0.65 0 0 1 32.2,39.5 L26,39.5 A0.65,0.65 0 0 1 25.35,38.85 A0.65,0.65 0 0 1 26,38.2 Z" />
+    <path android:fillColor="#4C626C" android:pathData="M26,40.9 L29.8,40.9 A0.65,0.65 0 0 1 30.45,41.55 A0.65,0.65 0 0 1 29.8,42.2 L26,42.2 A0.65,0.65 0 0 1 25.35,41.55 A0.65,0.65 0 0 1 26,40.9 Z" />
+
+    <!-- Top-right Mini Horizontal Battery -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M71.5,35.2 L79.8,35.2 A1.2,1.2 0 0 1 81,36.4 L81,39.2 A1.2,1.2 0 0 1 79.8,40.4 L71.5,40.4 A1.2,1.2 0 0 1 70.3,39.2 L70.3,36.4 A1.2,1.2 0 0 1 71.5,35.2 Z"
+        android:strokeColor="#8092A0"
+        android:strokeWidth="0.9" />
+    <path android:fillColor="#8092A0" android:pathData="M81.3,36.8 L82.3,36.8 L82.3,38.8 L81.3,38.8 Z" />
+    <path android:fillColor="#4AE09A" android:pathData="M71.6,36.3 L78.5,36.3 L78.5,39.3 L71.6,39.3 Z" />
+
+    <!-- Bottom-left Heart Glyph -->
+    <path
+        android:fillColor="#5CE4A6"
+        android:pathData="M30,78.5 L29.4,77.95 C27.2,75.95 25.7,74.6 25.7,72.95 C25.7,71.6 26.75,70.55 28.1,70.55 C28.86,70.55 29.59,70.9 30,71.46 C30.41,70.9 31.14,70.55 31.9,70.55 C33.25,70.55 34.3,71.6 34.3,72.95 C34.3,74.6 32.8,75.95 30.6,77.95 Z" />
+
+    <!-- Bottom-right Crisp "100%" Micro-Badge -->
+    <path
+        android:fillColor="#C6F6DE"
+        android:pathData="M69.6,73.1 L70.5,72.4 L71.2,72.4 L71.2,77.2 L70.3,77.2 L70.3,73.4 L69.6,73.9 Z
+                          M73.9,72.3 C75.0,72.3 75.7,73.2 75.7,74.8 C75.7,76.4 75.0,77.3 73.9,77.3 C72.8,77.3 72.1,76.4 72.1,74.8 C72.1,73.2 72.8,72.3 73.9,72.3 Z M73.9,73.1 C73.3,73.1 73.0,73.7 73.0,74.8 C73.0,75.9 73.3,76.5 73.9,76.5 C74.5,76.5 74.8,75.9 74.8,74.8 C74.8,73.7 74.5,73.1 73.9,73.1 Z
+                          M78.0,72.3 C79.1,72.3 79.8,73.2 79.8,74.8 C79.8,76.4 79.1,77.3 78.0,77.3 C76.9,77.3 76.2,76.4 76.2,74.8 C76.2,73.2 76.9,72.3 78.0,72.3 Z M78.0,73.1 C77.4,73.1 77.1,73.7 77.1,74.8 C77.1,75.9 77.4,76.5 78.0,76.5 C78.6,76.5 78.9,75.9 78.9,74.8 C78.9,73.7 78.6,73.1 78.0,73.1 Z
+                          M81.2,72.4 C81.8,72.4 82.2,72.8 82.2,73.4 C82.2,74.0 81.8,74.4 81.2,74.4 C80.6,74.4 80.2,74.0 80.2,73.4 C80.2,72.8 80.6,72.4 81.2,72.4 Z M81.2,73.0 C80.95,73.0 80.8,73.18 80.8,73.4 C80.8,73.62 80.95,73.8 81.2,73.8 C81.45,73.8 81.6,73.62 81.6,73.4 C81.6,73.18 81.45,73.0 81.2,73.0 Z
+                          M84.1,72.4 L84.8,72.4 L81.6,77.2 L80.9,77.2 Z
+                          M84.4,75.2 C85.0,75.2 85.4,75.6 85.4,76.2 C85.4,76.8 85.0,77.2 84.4,77.2 C83.8,77.2 83.4,76.8 83.4,76.2 C83.4,75.6 83.8,75.2 84.4,75.2 Z M84.4,75.8 C84.15,75.8 84.0,75.98 84.0,76.2 C84.0,76.42 84.15,76.6 84.4,76.6 C84.65,76.6 84.8,76.42 84.8,76.2 C84.8,75.98 84.65,75.8 84.4,75.8 Z" />
 </vector>

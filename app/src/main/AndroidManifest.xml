@@ -29,14 +29,20 @@
         android:theme="@style/Theme.BatteryTracker">
 
         <activity
-            android:name=".ui.MainActivity"
+            android:name=".ui.splash.SplashTransitionActivity"
             android:exported="true"
-            android:theme="@style/Theme.BatteryTracker">
+            android:noHistory="true"
+            android:theme="@style/Theme.BatteryTracker.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.BatteryTracker" />
 
         <activity
             android:name=".ui.onboarding.OnboardingActivity"

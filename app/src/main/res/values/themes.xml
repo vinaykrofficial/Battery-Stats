@@ -114,6 +114,15 @@
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.BottomSheet</item>
     </style>
 
+    <style name="Theme.BatteryTracker.Splash" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/splash_bg</item>
+        <item name="android:statusBarColor">@color/splash_bg</item>
+        <item name="android:navigationBarColor">@color/splash_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:fontFamily">@font/plus_jakarta</item>
+        <item name="fontFamily">@font/plus_jakarta</item>
+    </style>
+
     <style name="ShapeAppearance.BottomSheet" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSizeTopLeft">28dp</item>

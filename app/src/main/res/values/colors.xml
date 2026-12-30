@@ -46,5 +46,6 @@
 
     <!-- Legacy / Fixed helpers -->
     <color name="text_on_green">#002910</color>
-    <color name="launcher_bg">#0D0F16</color>
+    <color name="launcher_bg">#182028</color>
+    <color name="splash_bg">#182028</color>
 </resources>
