@@ -24,9 +24,10 @@ class HomeViewModelStatsTest {
             ChargeSession(1L, 80L, 130L, 40, 80, "2026-12-29", "AC")
         )
 
+        // dayEndMs is an exclusive boundary: [100, 120) contains 20 ms.
         assertEquals(
             20L,
-            HomeViewModel.computeTodayDurationMs(sessions, 100L, 119L, 130L)
+            HomeViewModel.computeTodayDurationMs(sessions, 100L, 120L, 130L)
         )
     }
 
