@@ -8,14 +8,16 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
-import android.view.animation.DecelerateInterpolator
+import androidx.core.content.res.ResourcesCompat
 import com.batterytracker.R
 import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.utils.BatteryUtils
+import com.batterytracker.utils.MotionUtils
 import com.batterytracker.utils.ThemeManager
 import java.util.Calendar
 import kotlin.math.max
@@ -63,14 +65,22 @@ class ChargingTimelineView @JvmOverloads constructor(
     private val rightPadding = dp(10f)
     private val barHeight = dp(14f)
 
+    private val customTypeface: Typeface? = runCatching {
+        ResourcesCompat.getFont(context, R.font.plus_jakarta)
+    }.getOrNull()
+
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = sp(11f)
         textAlign = Paint.Align.LEFT
+        typeface = customTypeface
+        fontFeatureSettings = "tnum"
     }
 
     private val axisTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = sp(10f)
         textAlign = Paint.Align.CENTER
+        typeface = customTypeface
+        fontFeatureSettings = "tnum"
     }
 
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -134,7 +144,8 @@ class ChargingTimelineView @JvmOverloads constructor(
             val dayEndMs = dayStartMs + 24L * 3600_000L
 
             val segments = sessions.mapNotNull { session ->
-                val sessionEnd = session.endTime ?: now
+                val rawEnd = session.endTime ?: now
+                val sessionEnd = min(rawEnd, session.startTime + 14L * 3_600_000L)
                 if (sessionEnd <= dayStartMs || session.startTime >= dayEndMs) {
                     null
                 } else {
@@ -165,9 +176,14 @@ class ChargingTimelineView @JvmOverloads constructor(
 
     private fun startEntranceAnimation() {
         animator?.cancel()
+        if (MotionUtils.isReducedMotionEnabled(context)) {
+            animProgress = 1f
+            invalidate()
+            return
+        }
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 650
-            interpolator = DecelerateInterpolator(2f)
+            duration = 240L
+            interpolator = MotionUtils.EASE_OUT_QUINT
             addUpdateListener {
                 animProgress = it.animatedValue as Float
                 invalidate()

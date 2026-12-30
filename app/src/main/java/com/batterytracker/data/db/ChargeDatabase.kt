@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DischargeSample::class,
         DailyCareRecord::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class ChargeDatabase : RoomDatabase() {
@@ -76,6 +76,12 @@ abstract class ChargeDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Schema unchanged; triggers startup BatterySessionReconciler cleanup for orphaned sessions
+            }
+        }
+
         fun getInstance(context: Context): ChargeDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -83,7 +89,7 @@ abstract class ChargeDatabase : RoomDatabase() {
                     ChargeDatabase::class.java,
                     "charge_database"
                 )
-                    .addMigrations(MIGRATION_3_4)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                 INSTANCE = instance
                 instance

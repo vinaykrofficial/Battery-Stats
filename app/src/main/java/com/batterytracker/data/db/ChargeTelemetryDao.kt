@@ -18,8 +18,14 @@ interface ChargeTelemetryDao {
     @Query("SELECT * FROM charge_telemetry_points WHERE date = :date ORDER BY batteryPercent ASC, timestamp ASC")
     fun getTelemetryForDate(date: String): Flow<List<ChargeTelemetryPoint>>
 
+    @Query("SELECT * FROM charge_telemetry_points WHERE sessionId = :sessionId ORDER BY timestamp ASC")
+    suspend fun getTelemetryListForSession(sessionId: Long): List<ChargeTelemetryPoint>
+
     @Query("SELECT * FROM charge_telemetry_points WHERE sessionId = :sessionId ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLatestPointForSession(sessionId: Long): ChargeTelemetryPoint?
+
+    @Query("DELETE FROM charge_telemetry_points WHERE sessionId = :sessionId")
+    suspend fun deleteTelemetryForSession(sessionId: Long)
 
     @Query("SELECT * FROM charge_telemetry_points ORDER BY timestamp ASC")
     suspend fun getAllTelemetryOnce(): List<ChargeTelemetryPoint>

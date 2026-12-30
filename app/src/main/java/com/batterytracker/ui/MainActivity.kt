@@ -161,6 +161,7 @@ class MainActivity : AppCompatActivity() {
         if (!ThemeManager.isAutoTrackEnabled(this)) return
         ChargingWatchdogJobService.schedule(this)
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            BatterySessionReconciler.sanitizeCorruptedSessions(applicationContext)
             BatterySessionReconciler.reconcileCurrentPowerState(applicationContext)
         }
         ChargingService.startMonitorSafely(this, forceNewCharge = false)
