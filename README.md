@@ -1,6 +1,6 @@
 # Battery Stats (`BatteryTracker`)
 
-A modern Android app that automatically tracks every battery recharge session — recording **start time**, **end time**, **battery percentage before & after**, **charge duration**, **live current (mA)**, **voltage (V)**, **wattage (W)**, and **detected charging technology** in a local calendar-backed database with a **0%–100% Current & Voltage curve** and **24-hour charging timeline**.
+A modern Android app that tracks every battery charge and discharge cycle — combining **live power & protocol detection**, **0%–100% current/voltage curves**, **real battery health & charging care scoring**, **discharge & deep-sleep timelines**, and **per-app foreground drain** in a clean Material 3 interface backed by a local calendar database and private cloud sync.
 
 [![Download APK](https://img.shields.io/github/v/release/vinaykrofficial/Battery-Stats?label=Download%20APK&color=00A854&style=for-the-badge)](https://github.com/vinaykrofficial/Battery-Stats/releases/latest)
 ![Android Min SDK](https://img.shields.io/badge/Min%20SDK-26%20(Android%208.0)-blue?style=for-the-badge)
@@ -10,46 +10,69 @@ A modern Android app that automatically tracks every battery recharge session �
 
 ## Features
 
-- **Live Charging Dashboard (Current, Voltage & Protocol)**:
-  - Displays real-time **Charging Current (`mA` & avg `mA`)**, **Battery Voltage (`V` & `mV`)**, **Power (`W`)**, and **Temperature (`°C`)**.
-  - Automatically detects and classifies the active charging mechanism (`Qualcomm Quick Charge 2.0 / 3.0 / 4+ / 5`, `SuperVOOC / Warp Charge`, `VOOC / Dash`, `Xiaomi HyperCharge`, `Samsung Super Fast Charging 1.0 / 2.0`, `Vivo FlashCharge`, `Motorola TurboPower`, `USB Power Delivery (PD / PPS)`, `Qi Wireless`, `USB BC 1.2`) using live battery telemetry, negotiated charging limits, and device hardware.
-  - Identifies the **connected phone brand, model, chipset/SoC, and Android version**, and lists the **supported charging technologies** for the device with the currently active protocol highlighted.
-- **0% – 100% Current & Voltage Graph (Synced with Calendar)**:
-  - Records live `(battery %, current mA, voltage V, wattage W, protocol)` telemetry points throughout every charging session in Room (`ChargeTelemetryPoint`).
-  - Dual-axis chart plotting **Current (`mA`)** and **Voltage (`V`)** across **0% → 100%**, synced directly with the **Charging Calendar** (browse by date or tap *"View 0–100% Current & Voltage Graph"* from any calendar day sheet, or filter by individual session).
-- **Automatic Charge Detection**:
-  - Detects `ACTION_POWER_CONNECTED` and `ACTION_POWER_DISCONNECTED` via `ChargingReceiver` and `ChargingService` (foreground service with live charging notification), plus `BootReceiver` recovery across reboots.
-- **Home Dashboard & Calendar Charge Log**:
-  - Live **Animated Battery View** inside Home that dynamically adapts to charging (liquid wave + rising bubbles + pulsing bolt) and discharging (amber/red level + downward flow chevron).
-  - Tabular battery percentage readout (`tnum`), gradient progress bar, today's charge count & net `%` gained, and persistent **Today's Sessions** log on Home (delete remains available from Calendar Day Detail if needed).
-  - Interactive monthly calendar (`kizitonwose/calendar`) with charged-day indicators, dynamic monthly totals, and day-detail bottom sheets.
-- **First-Time Onboarding Walkthrough**:
-  - 4-page animated onboarding flow introducing auto-tracking, Power telemetry, Visual timelines, and Cloud Sync/Themes (replayable anytime via **Settings → Replay App Intro**).
-- **24-Hour Charging Timeline & Daily Count**:
-  - **7 / 14 / 30 Days** bar chart and an interactive **24-Hour Charging Timeline** showing exact start time and duration for every session.
-- **UI & Motion**:
-  - Spring-eased card reveals, tactile press feedback, tabular numeral telemetry alignment (`tnum`), custom vector icon set, and 120Hz high-refresh-rate smoothness.
-- **Cloud & Local Sync + Themes & In-App Updater**:
-  - **Google Drive**, **Microsoft OneDrive**, and **Local Phone Storage** JSON backup sync with brand vector logos and **Restore from Backup (`.json`)**, plus **CSV export**.
-  - **System Default**, **Light Mode**, **Dark Mode**, and **AMOLED Pure Black (`#000000`)** toggle.
-  - **In-App Update Checker & Installer** (checks GitHub Releases, downloads the APK with live progress, and launches the Android installer directly inside the app).
-  - Developer card (**Vinay Kumar / @vinaykrofficial**) and GitHub link.
+- **Home & Cell Vitals Snapshot**:
+  - Live **Animated Battery View** that adapts dynamically between charging (emerald-to-cobalt liquid wave, bubbles, and pulsing bolt) and discharging (amber/red level indicator with downward flow).
+  - Compact **Cell Vitals** card showing capacity retention bar, hardware/tracked cycle count, **Health %**, **Care Index**, and **Active Screen On** time with one-tap navigation to Analytics.
+  - Persistent **Today's Sessions** log and quick-glance recharge count & net `%` added counters.
+- **Live Charging Dashboard (`Power`)**:
+  - Real-time **Current (`mA` & avg `mA`)**, **Voltage (`V` & `mV`)**, **Power (`W`)**, and **Temperature (`°C`)**.
+  - Automatic charging protocol recognition (`Qualcomm Quick Charge 2.0 / 3.0 / 4+ / 5`, `SuperVOOC / Warp`, `VOOC / Dash`, `Xiaomi HyperCharge`, `Samsung Super Fast Charging 1.0 / 2.0`, `Vivo FlashCharge`, `Motorola TurboPower`, `USB PD / PPS`, `Qi Wireless`, `USB BC 1.2`).
+  - Displays connected device brand, model, chipset, Android version, and supported fast-charging standards.
+- **Analytics — Vitals & Drain**:
+  - **Discharge & Deep Sleep**: Interactive emerald-to-cobalt drain timeline with a **Screen Active** ribbon track, finger-scrub inspection (`Slide curve to inspect`), 3-up **Screen On / Idle / Deep Sleep** telemetry tiles, drain rates (`%/hr`), energy used (`mAh`), and projected full-charge SoT.
+  - **Cell Health & Care**: Real battery health estimate (via Android `CHARGE_COUNTER` calibrated above 95% vs design capacity), **Care Index (`/100`)** based on thermal & overcharge habits, and interactive 7-day **Full-Charge Dwell (100%)** capsule chart with dashed average line.
+  - **Connectivity & App Drain**: Wi-Fi vs Cellular data bytes and Screen On/Off split paired with **Top Foreground Drain** showing real app icons, active duration, proportional share bar, `%` share, and estimated `mAh`.
+  - **Discharge & Endurance Log**: Unified tabbed view switching cleanly between **Recent Unplugs** and **100% Endurance** runs.
+- **Analytics — Charge Curves & Calendar Sync**:
+  - Dual-axis **0%–100% Current (`mA`) & Voltage (`V`)** curve synced directly with the monthly **Calendar**, plus per-session filter chips.
+  - **Daily Recharge Count** (`7 / 14 / 30 Days`) interactive bar chart and **24-Hour Charging Timeline** showing start time and bounded duration for each session.
+- **Reliable Background Monitor & Alerts**:
+  - Foreground monitor + `BootReceiver` + `JobScheduler` watchdog + automatic startup orphan-session sanitization (`BatterySessionReconciler`) so missed unplug broadcasts never corrupt timelines.
+  - Configurable **Charge Target Reminder** (default `80%`), **Thermal Safeguard Alert** (default `42 °C`), **Compact Status Notification**, and **Include Active Calls & Auto** Screen-On toggle.
+- **Themes, Cloud Sync & In-App Updates**:
+  - **System Default**, **Light**, **Dark**, and **AMOLED Pure Black (`#000000`)** themes using **Plus Jakarta Sans** (`tnum`).
+  - Direct in-app JSON backup sync to **Google Drive**, **Microsoft OneDrive**, or **Local Phone Storage**, plus JSON restore and **CSV export**.
+  - **In-App Update Checker & Installer** pulling releases directly from GitHub.
+
+---
+
+## Pros & Cons
+
+### Pros
+- **All Analytics Free & Unlocked**: Real battery health calibration, full 100% endurance runs, per-app foreground drain, network breakdown, deep sleep %, and custom alerts come unlocked out of the box with no Pro paywalls or ads.
+- **Privacy-First Local Storage**: Telemetry stays in your device's encrypted app Room/SQLite database; optional cloud backups go directly to *your own* Google Drive or OneDrive account.
+- **Hardware-True & Self-Healing Data**: Uses Android's `BatteryManager` charge counter (`CHARGE_COUNTER`), hardware cycle counts (`BATTERY_PROPERTY_CYCLE_COUNT` where exposed), `UsageStatsManager`, and automatic orphan-session sanitization (`v1.5.1+`) to prevent corrupted multi-day bars.
+- **Smooth 120Hz Custom Canvas UI**: Pre-allocated `Paint`/`Path` hardware-accelerated charts with sub-300ms ease-out motion, tabular numerals (`tnum`), reduced-motion accessibility support, and AMOLED black mode.
+
+### Cons / Limitations
+- **OEM Background Restrictions**: On aggressive skins (ColorOS/OxygenOS, MIUI/HyperOS, OneUI, FunTouchOS), granting **Unrestricted** battery access in Settings is recommended so overnight charges and background screen-off samples aren't paused by the OS.
+- **Permission Dependency for Usage Stats**: Per-app foreground drain icons/shares, Wi-Fi/Cellular byte totals, and exact OS Screen-On time require manually enabling Android **Usage Access**.
+- **Health Calibration Accuracy Varies by Device**: Real capacity `%` requires at least one charge past 95% and depends on how accurately the device's kernel/HAL reports `BATTERY_PROPERTY_CHARGE_COUNTER` and design capacity.
+- **Android 8.0+ & Direct OAuth Setup**: Requires Android 8.0 (API 26) or higher; cloud backup uses Google/Microsoft OAuth sign-in, so offline/un-authenticated backups should use **Local Phone Storage** or **CSV Export**.
 
 ---
 
 ## Screenshots
 
-| Onboarding Intro | Home (Charging) | Home (Discharging) | Power Dashboard | Cloud & Local Sync |
-| :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/onboarding-intro.png" width="160" alt="Onboarding Intro"/> | <img src="docs/screenshots/home-light.png" width="160" alt="Home Charging"/> | <img src="docs/screenshots/home-discharging.png" width="160" alt="Home Discharging"/> | <img src="docs/screenshots/power-dashboard.png" width="160" alt="Charging Dashboard"/> | <img src="docs/screenshots/settings-sync.png" width="160" alt="Cloud & Local Sync"/> |
+| Onboarding Intro | Home (Charging) | Home (Discharging) | Power Dashboard |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/onboarding-intro.png" width="180" alt="Onboarding Intro"/> | <img src="docs/screenshots/home-light.png" width="180" alt="Home Charging"/> | <img src="docs/screenshots/home-discharging.png" width="180" alt="Home Discharging"/> | <img src="docs/screenshots/power-dashboard.png" width="180" alt="Charging Dashboard"/> |
+
+| Vitals & Discharge Curve | Cell Health & Habits | Connectivity & App Drain | Settings & Safeguards |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/analytics.png" width="180" alt="Vitals and Discharge Curve"/> | <img src="docs/screenshots/analytics-health.png" width="180" alt="Cell Health and Care"/> | <img src="docs/screenshots/analytics-apps.png" width="180" alt="Connectivity and App Drain"/> | <img src="docs/screenshots/settings-monitor.png" width="180" alt="Settings and Safeguards"/> |
+
+| Calendar Day Detail | 0%–100% Charge Curve | Cloud & Local Sync | Home (AMOLED Dark) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/calendar-sheet.png" width="180" alt="Calendar Day Detail"/> | <img src="docs/screenshots/curve-graph.png" width="180" alt="0-100 Charging Curve"/> | <img src="docs/screenshots/settings-sync.png" width="180" alt="Cloud and Local Sync"/> | <img src="docs/screenshots/home-amoled.png" width="180" alt="Home AMOLED Dark"/> |
 
 ---
 
 ## Tech Stack
 
 - **Language**: Kotlin
-- **UI**: Material Design 3, ViewBinding, ViewPager2, Navigation Component, `SwipeRefreshLayout`, custom Canvas `AnimatedBatteryView`, `BatteryFlowAnimationView`, `OnboardingIllustrationView`, and `ChargingTimelineView`
-- **Database**: Room (`SQLite`) with KSP + Kotlin Coroutines & Flow (`ChargeSession` + `ChargeTelemetryPoint`)
+- **UI**: Material Design 3, ViewBinding, ViewPager2, Navigation Component, `SwipeRefreshLayout`, custom Canvas `AnimatedBatteryView`, `BatteryFlowAnimationView`, `DischargeCurveView`, `TimeAt100ChartView`, `DailyRechargeChartView`, `ChargingTimelineView`, and `OnboardingIllustrationView`
+- **Database**: Room (`SQLite`) with KSP + Kotlin Coroutines & Flow (`ChargeSession`, `ChargeTelemetryPoint`, `DischargeSession`, `DischargeSample`, `DailyCareRecord`)
 - **Charts & Calendar**: [MPAndroidChart](https://github.com/PhilJay/MPAndroidChart) (`v3.1.0`) & [kizitonwose/Calendar](https://github.com/kizitonwose/Calendar) (`2.5.0`)
 
 ---
@@ -58,7 +81,7 @@ A modern Android app that automatically tracks every battery recharge session �
 
 1. Download the latest `.apk` from the [**Releases**](https://github.com/vinaykrofficial/Battery-Stats/releases/latest) page.
 2. Open the APK on your Android 8.0+ device and allow installation from your browser/file manager.
-3. Grant **Notifications** permission (Android 13+) for live charging status alerts, and optionally set **Settings → Background battery access** to *Unrestricted* on OEM skins that aggressively kill background services.
+3. Grant **Notifications** permission (Android 13+) for live status alerts, **Usage Access** for per-app drain & network breakdown, and set **Settings → Battery optimization** to *Unrestricted* on OEM skins that aggressively kill background services.
 4. Future updates can be downloaded and installed directly inside the app via **Settings → Check for updates**.
 
 ---
