@@ -28,7 +28,7 @@ class ChargingReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 if (action == Intent.ACTION_POWER_CONNECTED) {
-                    BatterySessionReconciler.ensureChargingSessionStarted(appContext, forceNew = true)
+                    BatterySessionReconciler.ensureChargingSessionStarted(appContext, forceNew = false)
                     ChargingService.startMonitorSafely(
                         appContext,
                         forceNewCharge = false,
