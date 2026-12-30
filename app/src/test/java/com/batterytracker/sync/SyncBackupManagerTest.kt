@@ -148,6 +148,6 @@ class SyncBackupManagerTest {
         assertEquals(90, parsed.dischargeSamples[0].batteryPercent)
         assertEquals(1, parsed.careRecords.size)
         assertEquals(600_000L, parsed.careRecords[0].timeAt100Ms)
-        assertEquals(39.5f, parsed.careRecords[0].maxTempC)
+        assertEquals(39.5f, parsed.careRecords[0].maxTempC, 0.001f)
     }
 }
