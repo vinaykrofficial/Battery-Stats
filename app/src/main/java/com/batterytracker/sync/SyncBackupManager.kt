@@ -10,6 +10,9 @@ import android.os.Environment
 import android.provider.MediaStore
 import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.db.ChargeTelemetryPoint
+import com.batterytracker.data.db.DailyCareRecord
+import com.batterytracker.data.db.DischargeSample
+import com.batterytracker.data.db.DischargeSession
 import com.batterytracker.data.repository.ChargeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,7 +32,10 @@ enum class SyncProvider(val key: String, val displayName: String, val packageNam
 data class BackupPayload(
     val exportedAt: Long,
     val sessions: List<ChargeSession>,
-    val telemetryPoints: List<ChargeTelemetryPoint>
+    val telemetryPoints: List<ChargeTelemetryPoint>,
+    val dischargeSessions: List<DischargeSession> = emptyList(),
+    val dischargeSamples: List<DischargeSample> = emptyList(),
+    val careRecords: List<DailyCareRecord> = emptyList()
 )
 
 data class SyncResult(
