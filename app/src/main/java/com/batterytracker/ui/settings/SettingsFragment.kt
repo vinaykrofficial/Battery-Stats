@@ -1,6 +1,8 @@
 package com.batterytracker.ui.settings
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -23,21 +25,26 @@ import com.batterytracker.data.db.ChargeDatabase
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.databinding.FragmentSettingsBinding
 import com.batterytracker.service.ChargingService
+import com.batterytracker.service.DynamicChargingOverlay
 import com.batterytracker.sync.CloudOAuthPkce
 import com.batterytracker.sync.DeviceTokenResult
 import com.batterytracker.sync.PhoneAccountDiscovery
 import com.batterytracker.sync.SyncBackupManager
 import com.batterytracker.sync.SyncProvider
+import com.batterytracker.ui.aod.ChargingAodActivity
 import com.batterytracker.ui.onboarding.OnboardingActivity
 import com.batterytracker.update.AppUpdateManager
 import com.batterytracker.update.UpdateCheckResult
 import com.batterytracker.update.UpdateUiController
+import com.batterytracker.utils.AodSolutionMode
 import com.batterytracker.utils.BatteryMonitorPrefs
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.MotionUtils
 import com.batterytracker.utils.ThemeBaseMode
 import com.batterytracker.utils.ThemeManager
 import com.batterytracker.utils.UsageAndNetworkStatsHelper
+import com.batterytracker.widget.BatteryWidgetCompactProvider
+import com.batterytracker.widget.BatteryWidgetStripProvider
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -119,6 +126,7 @@ class SettingsFragment : Fragment() {
 
         bindThemeControls()
         bindTrackingControls()
+        bindAodAndWidgetControls()
         bindSyncControls()
         bindDataControls()
         bindAboutAndUpdatesControls()
@@ -129,6 +137,7 @@ class SettingsFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         refreshPermissionStatuses()
+        refreshOverlaySwitchState()
         refreshSyncStatuses()
     }
 
@@ -292,6 +301,154 @@ class SettingsFragment : Fragment() {
         binding.rowBatteryOpt.setOnClickListener {
             val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             startActivity(intent)
+        }
+    }
+
+    private fun bindAodAndWidgetControls() {
+        val ctx = requireContext()
+
+        MotionUtils.applyTactilePress(binding.chipAodLiveBadge)
+        MotionUtils.applyTactilePress(binding.chipAodChargingDream)
+        MotionUtils.applyTactilePress(binding.chipAodWidgets)
+        MotionUtils.applyTactilePress(binding.btnTestDynamicIsland)
+        MotionUtils.applyTactilePress(binding.btnLaunchChargingAod)
+        MotionUtils.applyTactilePress(binding.btnOpenDreamSettings)
+        MotionUtils.applyTactilePress(binding.btnPinCompactWidget)
+        MotionUtils.applyTactilePress(binding.btnPinStripWidget)
+
+        applyAodModeSelection(BatteryMonitorPrefs.getAodSolutionMode(ctx))
+        binding.chipAodLiveBadge.setOnClickListener { selectAodMode(AodSolutionMode.LIVE_BADGE) }
+        binding.chipAodChargingDream.setOnClickListener { selectAodMode(AodSolutionMode.CHARGING_DREAM) }
+        binding.chipAodWidgets.setOnClickListener { selectAodMode(AodSolutionMode.AMOLED_WIDGETS) }
+
+        suppressListeners = true
+        binding.switchDynamicPercentIcon.isChecked = BatteryMonitorPrefs.isDynamicPercentIconEnabled(ctx)
+        binding.switchPlugDynamicIsland.isChecked = BatteryMonitorPrefs.isPlugDynamicIslandEnabled(ctx)
+        binding.switchOverlayCapsule.isChecked =
+            BatteryMonitorPrefs.isOverlayCapsuleEnabled(ctx) && DynamicChargingOverlay.canDrawOverlays(ctx)
+        suppressListeners = false
+        refreshOverlaySwitchState()
+
+        binding.switchDynamicPercentIcon.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressListeners) return@setOnCheckedChangeListener
+            BatteryMonitorPrefs.setDynamicPercentIconEnabled(ctx, isChecked)
+            ChargingService.refreshNotification(ctx)
+        }
+
+        binding.switchPlugDynamicIsland.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressListeners) return@setOnCheckedChangeListener
+            BatteryMonitorPrefs.setPlugDynamicIslandEnabled(ctx, isChecked)
+        }
+
+        binding.switchOverlayCapsule.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressListeners) return@setOnCheckedChangeListener
+            if (isChecked && !DynamicChargingOverlay.canDrawOverlays(ctx)) {
+                suppressListeners = true
+                binding.switchOverlayCapsule.isChecked = false
+                suppressListeners = false
+                BatteryMonitorPrefs.setOverlayCapsuleEnabled(ctx, true)
+                val overlayIntent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:${ctx.packageName}")
+                )
+                val opened = runCatching { startActivity(overlayIntent) }.isSuccess
+                if (!opened) {
+                    _binding?.let {
+                        Snackbar.make(it.root, "Enable Display Over Other Apps in system settings.", Snackbar.LENGTH_SHORT).show()
+                    }
+                }
+            } else {
+                BatteryMonitorPrefs.setOverlayCapsuleEnabled(ctx, isChecked)
+            }
+        }
+
+        binding.btnTestDynamicIsland.setOnClickListener {
+            ChargingService.triggerPlugTestPopup(ctx)
+            _binding?.let {
+                Snackbar.make(it.root, "Sent Dynamic plug-in notification preview", Snackbar.LENGTH_SHORT).show()
+            }
+        }
+
+        binding.btnLaunchChargingAod.setOnClickListener {
+            startActivity(Intent(ctx, ChargingAodActivity::class.java))
+        }
+
+        binding.btnOpenDreamSettings.setOnClickListener {
+            val launched = runCatching {
+                startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
+            }.isSuccess
+            if (!launched) {
+                runCatching { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
+            }
+        }
+
+        binding.btnPinCompactWidget.setOnClickListener {
+            requestPinAppWidget(BatteryWidgetCompactProvider::class.java, "Battery Vitals (2×1)")
+        }
+
+        binding.btnPinStripWidget.setOnClickListener {
+            requestPinAppWidget(BatteryWidgetStripProvider::class.java, "Battery Telemetry Strip (4×1)")
+        }
+    }
+
+    private fun selectAodMode(mode: AodSolutionMode) {
+        BatteryMonitorPrefs.setAodSolutionMode(requireContext(), mode)
+        applyAodModeSelection(mode)
+    }
+
+    private fun applyAodModeSelection(mode: AodSolutionMode) {
+        val ctx = requireContext()
+        val green = ThemeManager.resolveColor(ctx, R.attr.btAccentGreen)
+        val secondary = ThemeManager.resolveColor(ctx, R.attr.btTextSecondary)
+
+        listOf(
+            AodSolutionMode.LIVE_BADGE to binding.chipAodLiveBadge,
+            AodSolutionMode.CHARGING_DREAM to binding.chipAodChargingDream,
+            AodSolutionMode.AMOLED_WIDGETS to binding.chipAodWidgets
+        ).forEach { (key, chip) ->
+            val active = key == mode
+            chip.setBackgroundResource(if (active) R.drawable.bg_chip_active else R.drawable.bg_chip_inactive)
+            chip.setTextColor(if (active) green else secondary)
+            chip.setTypeface(chip.typeface, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
+
+        binding.llAodModeLiveBadge.visibility =
+            if (mode == AodSolutionMode.LIVE_BADGE) View.VISIBLE else View.GONE
+        binding.llAodModeChargingDream.visibility =
+            if (mode == AodSolutionMode.CHARGING_DREAM) View.VISIBLE else View.GONE
+        binding.llAodModeWidgets.visibility =
+            if (mode == AodSolutionMode.AMOLED_WIDGETS) View.VISIBLE else View.GONE
+    }
+
+    private fun refreshOverlaySwitchState() {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        val granted = DynamicChargingOverlay.canDrawOverlays(ctx)
+        val pref = BatteryMonitorPrefs.isOverlayCapsuleEnabled(ctx)
+        suppressListeners = true
+        b.switchOverlayCapsule.isChecked = pref && granted
+        suppressListeners = false
+        b.tvOverlayCapsuleDesc.text = if (granted) {
+            "Overlay permission granted • Expands top camera capsule when plugged in."
+        } else {
+            "Animate a sleek black Dynamic Island pill near the top camera notch (grants overlay permission)."
+        }
+    }
+
+    private fun requestPinAppWidget(providerClass: Class<*>, label: String) {
+        val ctx = requireContext()
+        val mgr = AppWidgetManager.getInstance(ctx)
+        if (mgr.isRequestPinAppWidgetSupported) {
+            val component = ComponentName(ctx, providerClass)
+            val queued = runCatching { mgr.requestPinAppWidget(component, null, null) }.getOrDefault(false)
+            if (queued) return
+        }
+        _binding?.let {
+            Snackbar.make(
+                it.root,
+                "Long-press Home Screen or LockStar → Widgets → select $label",
+                Snackbar.LENGTH_LONG
+            ).show()
         }
     }
 

@@ -674,6 +674,314 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- ALWAYS-ON DISPLAY & LOCKSCREEN WIDGETS -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="10dp"
+            android:letterSpacing="0.1"
+            android:text="ALWAYS-ON DISPLAY &amp; WIDGETS"
+            android:textColor="?attr/btTextHint"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            app:cardBackgroundColor="?attr/btBgCard"
+            app:cardCornerRadius="24dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/btStrokeSubtle"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Choose AOD Experience"
+                    android:textColor="?attr/btTextPrimary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="12dp"
+                    android:text="Pick how live battery vitals appear on AOD, Dynamic Island, and Lockscreen."
+                    android:textColor="?attr/btTextSecondary"
+                    android:textSize="12sp" />
+
+                <!-- 3-Way AOD Mode Selector -->
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/chip_aod_live_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_chip_active"
+                            android:paddingHorizontal="13dp"
+                            android:paddingVertical="7dp"
+                            android:text="Live % AOD"
+                            android:textColor="?attr/btAccentGreen"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/chip_aod_charging_dream"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_chip_inactive"
+                            android:paddingHorizontal="13dp"
+                            android:paddingVertical="7dp"
+                            android:text="Charging AOD"
+                            android:textColor="?attr/btTextSecondary"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/chip_aod_widgets"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_chip_inactive"
+                            android:paddingHorizontal="13dp"
+                            android:paddingVertical="7dp"
+                            android:text="Black Widgets"
+                            android:textColor="?attr/btTextSecondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </HorizontalScrollView>
+
+                <!-- MODE 1: Live % Notification Icon & Dynamic Island Plug-In Alert -->
+                <LinearLayout
+                    android:id="@+id/ll_aod_mode_live_badge"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Dynamic Live % Notification Icon" android:textColor="?attr/btTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Render live battery % numerals right inside the stock AOD &amp; status bar icon tray." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                        </LinearLayout>
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_dynamic_percent_icon" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginVertical="12dp" android:background="?attr/btStrokeSubtle" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Dynamic Island Plug-In Popup" android:textColor="?attr/btTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Pop high-priority live charging capsule &amp; progress bar whenever a charger connects." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                        </LinearLayout>
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_plug_dynamic_island" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginVertical="12dp" android:background="?attr/btStrokeSubtle" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Floating Cutout Capsule (Overlay)" android:textColor="?attr/btTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                            <TextView android:id="@+id/tv_overlay_capsule_desc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Animate a sleek black Dynamic Island pill near the top camera notch on plug-in." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                        </LinearLayout>
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_overlay_capsule" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_test_dynamic_island"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="12dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Test Plug-In Dynamic Alert"
+                        android:textColor="?attr/btAccentGreen"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="?attr/btAccentGreenContainer"
+                        app:cornerRadius="12dp" />
+                </LinearLayout>
+
+                <!-- MODE 2: Pure AMOLED Charging AOD (DreamService + Preview) -->
+                <LinearLayout
+                    android:id="@+id/ll_aod_mode_charging_dream"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_tech_item_inactive"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Pure #000000 AMOLED Charging AOD"
+                            android:textColor="?attr/btTextPrimary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Android Screen Saver (DreamService) that glows cleanly in true OLED black with circular % arc, live Watts, mA, protocol, and anti-burn-in pixel shift while charging."
+                            android:textColor="?attr/btTextSecondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_launch_charging_aod"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:paddingHorizontal="10dp"
+                            android:text="Launch AOD"
+                            android:textColor="?attr/btAccentGreen"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="?attr/btAccentGreenContainer"
+                            app:cornerRadius="12dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_open_dream_settings"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:paddingHorizontal="10dp"
+                            android:text="Screen Saver"
+                            android:textColor="?attr/btTextPrimary"
+                            android:textSize="12sp"
+                            app:cornerRadius="12dp"
+                            app:strokeColor="?attr/btStrokeSubtle" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- MODE 3: Minimal AMOLED Lockscreen & Home Widgets -->
+                <LinearLayout
+                    android:id="@+id/ll_aod_mode_widgets"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_tech_item_inactive"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="AMOLED Minimal Widgets (2×1 &amp; 4×1)"
+                            android:textColor="?attr/btTextPrimary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Pure-black lockscreen &amp; home widgets (home_screen|keyguard). Works on Home Screen, Android 15/16 Lockscreen Hub, and Samsung Good Lock (LockStar) AOD."
+                            android:textColor="?attr/btTextSecondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_pin_compact_widget"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Add 2×1 Widget"
+                            android:textColor="?attr/btAccentGreen"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="?attr/btAccentGreenContainer"
+                            app:cornerRadius="12dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_pin_strip_widget"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Add 4×1 Strip"
+                            android:textColor="?attr/btAccentBlue"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="?attr/btBgCardSubtle"
+                            app:cornerRadius="12dp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- CLOUD & LOCAL SYNC CARD -->
         <TextView
             android:layout_width="wrap_content"

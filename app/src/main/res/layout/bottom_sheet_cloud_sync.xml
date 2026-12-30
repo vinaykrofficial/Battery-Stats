@@ -188,18 +188,7 @@
             app:backgroundTint="?attr/btBgCardSubtle"
             app:cornerRadius="14dp" />
 
-        <!-- Optional Developer / Custom OAuth Client ID Setup -->
-        <TextView
-            android:id="@+id/tv_toggle_oauth_config"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="12dp"
-            android:paddingVertical="6dp"
-            android:text="Configure OAuth Client ID (Advanced)"
-            android:textColor="?attr/btTextHint"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+        <!-- Developer / Custom OAuth fallback panel (only surfaced on unregistered-client error) -->
 
         <LinearLayout
             android:id="@+id/ll_oauth_config"

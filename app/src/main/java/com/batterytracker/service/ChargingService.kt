@@ -13,11 +13,13 @@ import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Bundle
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.IconCompat
 import com.batterytracker.BatteryTrackerApp
 import com.batterytracker.R
 import com.batterytracker.data.db.ChargeDatabase
@@ -28,10 +30,12 @@ import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.ui.MainActivity
 import com.batterytracker.utils.BatteryHealthEngine
 import com.batterytracker.utils.BatteryMonitorPrefs
+import com.batterytracker.utils.BatteryStatusIconFactory
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.ChargingTechDetector
 import com.batterytracker.utils.LivePowerTelemetry
 import com.batterytracker.utils.ThemeManager
+import com.batterytracker.widget.BatteryWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -74,30 +78,42 @@ class ChargingService : Service() {
     private var lastTickUptimeMs: Long = 0L
     private var lastScreenActive: Boolean = false
     private var quietNotificationShown: Boolean = false
+    private var lastKnownChargingState: Boolean? = null
+    private var lastPlugPopupMs: Long = 0L
 
     private val liveMonitorReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_POWER_CONNECTED -> {
                     serviceScope.launch {
-                        accountTimeDelta(ChargingTechDetector.readLiveTelemetry(applicationContext, intent))
+                        val t = ChargingTechDetector.readLiveTelemetry(applicationContext, intent)
+                        accountTimeDelta(t)
                         val session = BatterySessionReconciler.ensureChargingSessionStarted(
                             applicationContext,
                             forceNew = true
                         )
                         syncLocalChargeVars(session.id, session.startTime, session.startPercent, session.date, session.chargeType)
-                        val t = ChargingTechDetector.readLiveTelemetry(applicationContext, intent)
+                        lastKnownChargingState = true
                         checkAlerts(t)
-                        withContext(Dispatchers.Main) { updateMonitorNotification(t) }
+                        withContext(Dispatchers.Main) {
+                            updateMonitorNotification(t)
+                            triggerPlugInDynamicIsland(t)
+                        }
+                        BatteryWidgetUpdater.updateNow(applicationContext, t)
                     }
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> {
                     serviceScope.launch {
-                        accountTimeDelta(ChargingTechDetector.readLiveTelemetry(applicationContext, intent))
+                        val t = ChargingTechDetector.readLiveTelemetry(applicationContext, intent)
+                        accountTimeDelta(t)
                         BatterySessionReconciler.finalizeChargingAndStartDischarge(applicationContext)
                         clearLocalChargeVars()
-                        val t = ChargingTechDetector.readLiveTelemetry(applicationContext, intent)
-                        withContext(Dispatchers.Main) { updateMonitorNotification(t) }
+                        lastKnownChargingState = false
+                        withContext(Dispatchers.Main) {
+                            cancelPlugInDynamicPopup()
+                            updateMonitorNotification(t)
+                        }
+                        BatteryWidgetUpdater.updateNow(applicationContext, t)
                     }
                 }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF -> {
@@ -171,6 +187,13 @@ class ChargingService : Service() {
                 serviceScope.launch {
                     val t = ChargingTechDetector.readLiveTelemetry(applicationContext)
                     withContext(Dispatchers.Main) { updateMonitorNotification(t) }
+                    BatteryWidgetUpdater.updateNow(applicationContext, t)
+                }
+            }
+            ACTION_TEST_PLUG_POPUP -> {
+                serviceScope.launch {
+                    val t = ChargingTechDetector.readLiveTelemetry(applicationContext)
+                    withContext(Dispatchers.Main) { triggerPlugInDynamicIsland(t, force = true) }
                 }
             }
             else -> {
@@ -180,6 +203,7 @@ class ChargingService : Service() {
                     return START_NOT_STICKY
                 }
                 val forceNew = intent?.getBooleanExtra(EXTRA_FORCE_NEW, false) ?: false
+                val triggerPlugPopup = intent?.getBooleanExtra(EXTRA_PLUG_POPUP, false) ?: false
                 serviceScope.launch {
                     BatterySessionReconciler.reconcileCurrentPowerState(applicationContext)
                     if (forceNew && BatteryUtils.isCharging(applicationContext)) {
@@ -194,7 +218,14 @@ class ChargingService : Service() {
                         }
                     }
                     val t = ChargingTechDetector.readLiveTelemetry(applicationContext)
-                    withContext(Dispatchers.Main) { updateMonitorNotification(t) }
+                    lastKnownChargingState = t.isCharging
+                    withContext(Dispatchers.Main) {
+                        updateMonitorNotification(t)
+                        if (triggerPlugPopup && t.isCharging) {
+                            triggerPlugInDynamicIsland(t)
+                        }
+                    }
+                    BatteryWidgetUpdater.updateNow(applicationContext, t)
                 }
             }
         }
@@ -215,6 +246,10 @@ class ChargingService : Service() {
     }
 
     private suspend fun handleBatteryTick(telemetry: LivePowerTelemetry) {
+        val prevCharging = lastKnownChargingState
+        lastKnownChargingState = telemetry.isCharging
+        val transitionedToCharging = prevCharging == false && telemetry.isCharging
+
         accountTimeDelta(telemetry)
         if (telemetry.isCharging) {
             if (activeSessionId <= 0L) {
@@ -240,7 +275,11 @@ class ChargingService : Service() {
         checkAlerts(telemetry)
         withContext(Dispatchers.Main) {
             updateMonitorNotification(telemetry)
+            if (transitionedToCharging) {
+                triggerPlugInDynamicIsland(telemetry)
+            }
         }
+        BatteryWidgetUpdater.updateNow(applicationContext, telemetry)
     }
 
     private suspend fun accountTimeDelta(telemetry: LivePowerTelemetry) {
@@ -462,10 +501,20 @@ class ChargingService : Service() {
         )
     }
 
+    private fun resolveSmallIcon(percent: Int, isCharging: Boolean): IconCompat {
+        return if (BatteryMonitorPrefs.isDynamicPercentIconEnabled(applicationContext)) {
+            BatteryStatusIconFactory.createLivePercentIcon(applicationContext, percent, isCharging)
+        } else {
+            IconCompat.createWithResource(applicationContext, R.drawable.ic_bolt)
+        }
+    }
+
     private fun buildInitialNotification(): Notification {
         if (BatteryMonitorPrefs.isHideNotification(this)) return buildQuietNotification()
+        val livePct = BatteryUtils.getCurrentBatteryPercent(this)
+        val isCharging = BatteryUtils.isCharging(this)
         return NotificationCompat.Builder(this, BatteryTrackerApp.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_bolt)
+            .setSmallIcon(resolveSmallIcon(livePct, isCharging))
             .setContentTitle("BatteryTracker")
             .setContentText("Tracking charge & discharge cycles")
             .setContentIntent(launchAppPendingIntent())
@@ -477,8 +526,10 @@ class ChargingService : Service() {
     }
 
     private fun buildQuietNotification(): Notification {
+        val livePct = BatteryUtils.getCurrentBatteryPercent(this)
+        val isCharging = BatteryUtils.isCharging(this)
         return NotificationCompat.Builder(this, BatteryTrackerApp.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_bolt)
+            .setSmallIcon(resolveSmallIcon(livePct, isCharging))
             .setContentTitle("BatteryTracker Monitor")
             .setContentText("Compact mode active • Background logging enabled")
             .setContentIntent(launchAppPendingIntent())
@@ -502,7 +553,7 @@ class ChargingService : Service() {
         } else ""
 
         return NotificationCompat.Builder(this, BatteryTrackerApp.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_bolt)
+            .setSmallIcon(resolveSmallIcon(currentPercent, true))
             .setContentTitle("Charging ($activeChargeType) • $currentPercent% (+$gained%)$powerStr")
             .setContentText("Started $startFormatted ($activeSessionStartPercent%) • $elapsed")
             .setContentIntent(launchAppPendingIntent())
@@ -525,7 +576,7 @@ class ChargingService : Service() {
         val sinceTime = BatteryUtils.formatTime(startMs)
 
         return NotificationCompat.Builder(this, BatteryTrackerApp.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_bolt)
+            .setSmallIcon(resolveSmallIcon(telemetry.batteryPercent, false))
             .setContentTitle("Discharging • ${telemetry.batteryPercent}% (-$usedPct%)")
             .setContentText("Elapsed $totalOnBattery • Screen $screenOn • Unplugged $sinceTime")
             .setContentIntent(launchAppPendingIntent())
@@ -534,6 +585,57 @@ class ChargingService : Service() {
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
+    }
+
+    private fun triggerPlugInDynamicIsland(telemetry: LivePowerTelemetry, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && (now - lastPlugPopupMs) < 6_000L) return
+        lastPlugPopupMs = now
+
+        val tech = ChargingTechDetector.detectActiveProtocol(telemetry)
+        val protocolShort = if (telemetry.isCharging) tech.protocolName else "Standby Demo"
+
+        if (BatteryMonitorPrefs.isPlugDynamicIslandEnabled(applicationContext)) {
+            val powerStr = if (telemetry.powerWatts > 0.1f) {
+                String.format(Locale.getDefault(), "%.1f W • %d mA", telemetry.powerWatts, telemetry.currentMa)
+            } else {
+                String.format(Locale.getDefault(), "%.2f V • %s", telemetry.voltageVolts, telemetry.plugLabel)
+            }
+            val liveUpdateExtras = Bundle().apply {
+                putBoolean("android.requestPromotedOngoing", true)
+            }
+            val popup = NotificationCompat.Builder(this, BatteryTrackerApp.PLUG_POPUP_CHANNEL_ID)
+                .setSmallIcon(resolveSmallIcon(telemetry.batteryPercent, true))
+                .setColor(0xFF00A854.toInt())
+                .setContentTitle("Charger Connected • ${telemetry.batteryPercent}%")
+                .setContentText("$protocolShort • $powerStr")
+                .setSubText(protocolShort)
+                .setProgress(100, telemetry.batteryPercent.coerceIn(0, 100), false)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(false)
+                .setTimeoutAfter(8_500L)
+                .addExtras(liveUpdateExtras)
+                .setContentIntent(launchAppPendingIntent())
+                .build()
+
+            val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            mgr.notify(BatteryTrackerApp.PLUG_POPUP_NOTIFICATION_ID, popup)
+        }
+
+        if (BatteryMonitorPrefs.isOverlayCapsuleEnabled(applicationContext) &&
+            DynamicChargingOverlay.canDrawOverlays(applicationContext)
+        ) {
+            DynamicChargingOverlay.show(applicationContext, telemetry, protocolShort)
+        }
+    }
+
+    private fun cancelPlugInDynamicPopup() {
+        val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        mgr.cancel(BatteryTrackerApp.PLUG_POPUP_NOTIFICATION_ID)
+        DynamicChargingOverlay.dismiss(applicationContext)
     }
 
     private fun buildAlertNotification(title: String, text: String): Notification {
@@ -551,18 +653,25 @@ class ChargingService : Service() {
         const val ACTION_START_MONITOR = "com.batterytracker.action.START_MONITOR"
         const val ACTION_STOP_MONITOR = "com.batterytracker.action.STOP_MONITOR"
         const val ACTION_REFRESH_NOTIFICATION = "com.batterytracker.action.REFRESH_NOTIFICATION"
+        const val ACTION_TEST_PLUG_POPUP = "com.batterytracker.action.TEST_PLUG_POPUP"
         const val EXTRA_FORCE_NEW = "extra_force_new"
+        const val EXTRA_PLUG_POPUP = "extra_plug_popup"
 
         fun start(context: Context, forceNew: Boolean) {
             startMonitorSafely(context, forceNewCharge = forceNew)
         }
 
-        fun startMonitorSafely(context: Context, forceNewCharge: Boolean = false) {
+        fun startMonitorSafely(
+            context: Context,
+            forceNewCharge: Boolean = false,
+            triggerPlugPopup: Boolean = false
+        ) {
             val appCtx = context.applicationContext
             if (!ThemeManager.isAutoTrackEnabled(appCtx)) return
             val intent = Intent(appCtx, ChargingService::class.java).apply {
                 action = ACTION_START_MONITOR
                 putExtra(EXTRA_FORCE_NEW, forceNewCharge)
+                putExtra(EXTRA_PLUG_POPUP, triggerPlugPopup)
             }
             runCatching {
                 ContextCompat.startForegroundService(appCtx, intent)
@@ -584,6 +693,16 @@ class ChargingService : Service() {
                 action = ACTION_REFRESH_NOTIFICATION
             }
             runCatching { appCtx.startService(intent) }
+        }
+
+        fun triggerPlugTestPopup(context: Context) {
+            val appCtx = context.applicationContext
+            val intent = Intent(appCtx, ChargingService::class.java).apply {
+                action = ACTION_TEST_PLUG_POPUP
+            }
+            runCatching {
+                ContextCompat.startForegroundService(appCtx, intent)
+            }
         }
     }
 }

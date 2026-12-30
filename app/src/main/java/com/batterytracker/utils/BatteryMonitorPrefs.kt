@@ -3,13 +3,31 @@ package com.batterytracker.utils
 import android.content.Context
 
 /**
- * Stores persistent preferences for the always-on Battery Monitor, quiet notification mode,
- * charge/temperature alerts, call/Android Auto screen-on counting, and calibrated battery capacity.
+ * Supported Always-On Display (AOD) & Lockscreen experience presets selectable in Settings.
+ */
+enum class AodSolutionMode(val key: String) {
+    LIVE_BADGE("live_badge"),
+    CHARGING_DREAM("charging_dream"),
+    AMOLED_WIDGETS("amoled_widgets");
+
+    companion object {
+        fun fromKey(key: String?): AodSolutionMode =
+            entries.firstOrNull { it.key == key } ?: LIVE_BADGE
+    }
+}
+
+/**
+ * Stores persistent preferences for the always-on Battery Monitor, AOD experience mode,
+ * Dynamic % status icon, Dynamic Island plug-in alert, quiet mode, and alerts.
  */
 object BatteryMonitorPrefs {
 
     private const val PREFS_NAME = "battery_tracker_monitor_prefs"
     private const val KEY_HIDE_NOTIFICATION = "hide_notification"
+    private const val KEY_DYNAMIC_PERCENT_ICON = "dynamic_percent_icon"
+    private const val KEY_PLUG_DYNAMIC_ISLAND = "plug_dynamic_island"
+    private const val KEY_OVERLAY_CAPSULE = "overlay_dynamic_capsule"
+    private const val KEY_AOD_SOLUTION_MODE = "aod_solution_mode"
     private const val KEY_CHARGE_ALERT_ENABLED = "charge_alert_enabled"
     private const val KEY_CHARGE_ALERT_PCT = "charge_alert_pct"
     private const val KEY_TEMP_ALERT_ENABLED = "temp_alert_enabled"
@@ -99,5 +117,33 @@ object BatteryMonitorPrefs {
 
     fun setLastTempAlertMs(context: Context, timestampMs: Long) {
         prefs(context).edit().putLong(KEY_LAST_TEMP_ALERT_MS, timestampMs).apply()
+    }
+
+    fun getAodSolutionMode(context: Context): AodSolutionMode =
+        AodSolutionMode.fromKey(prefs(context).getString(KEY_AOD_SOLUTION_MODE, AodSolutionMode.LIVE_BADGE.key))
+
+    fun setAodSolutionMode(context: Context, mode: AodSolutionMode) {
+        prefs(context).edit().putString(KEY_AOD_SOLUTION_MODE, mode.key).apply()
+    }
+
+    fun isDynamicPercentIconEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DYNAMIC_PERCENT_ICON, true)
+
+    fun setDynamicPercentIconEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DYNAMIC_PERCENT_ICON, enabled).apply()
+    }
+
+    fun isPlugDynamicIslandEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_PLUG_DYNAMIC_ISLAND, true)
+
+    fun setPlugDynamicIslandEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PLUG_DYNAMIC_ISLAND, enabled).apply()
+    }
+
+    fun isOverlayCapsuleEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_OVERLAY_CAPSULE, false)
+
+    fun setOverlayCapsuleEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_OVERLAY_CAPSULE, enabled).apply()
     }
 }
