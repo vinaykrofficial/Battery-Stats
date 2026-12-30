@@ -129,7 +129,7 @@ object SyncBackupManager {
     ): String {
         val root = JSONObject().apply {
             put("app", "BatteryTracker")
-            put("schemaVersion", 1)
+            put("schemaVersion", 2)
             put("exportedAt", exportedAtMs)
         }
 
@@ -162,6 +162,9 @@ object SyncBackupManager {
             })
         }
         root.put("telemetryPoints", telemetryArray)
+        root.put("dischargeSessions", JSONArray())
+        root.put("dischargeSamples", JSONArray())
+        root.put("careRecords", JSONArray())
         return root.toString(2)
     }
 
@@ -448,19 +451,18 @@ object SyncBackupManager {
     ): SyncResult = withContext(Dispatchers.IO) {
         val payload = parseBackupJson(jsonText)
         val existingSessions = repository.getAllSessionsOnce()
-        val existingByStart = existingSessions.associateBy { it.startTime }
+        val existingByStart = existingSessions.associateBy { it.startTime }.toMutableMap()
 
         val idMap = mutableMapOf<Long, Long>()
         var importedSessions = 0
         var importedTelemetry = 0
 
         payload.sessions.forEach { s ->
-            val existing = existingByStart[s.startTime]
-            val targetId = if (existing != null) {
-                existing.id
-            } else {
+            val targetId = existingByStart[s.startTime]?.id ?: run {
                 importedSessions++
-                repository.insert(s.copy(id = 0L))
+                repository.insert(s.copy(id = 0L)).also { insertedId ->
+                    existingByStart[s.startTime] = s.copy(id = insertedId)
+                }
             }
             if (s.id > 0L) {
                 idMap[s.id] = targetId
@@ -480,11 +482,13 @@ object SyncBackupManager {
             }
         }
 
-        val existingDischargesByStart = repository.getAllDischargeSessionsOnce().associateBy { it.startTime }
+        val existingDischargesByStart = repository.getAllDischargeSessionsOnce().associateBy { it.startTime }.toMutableMap()
         val dischargeIdMap = mutableMapOf<Long, Long>()
         payload.dischargeSessions.forEach { discharge ->
             val targetId = existingDischargesByStart[discharge.startTime]?.id
-                ?: repository.insertDischarge(discharge.copy(id = 0L))
+                ?: repository.insertDischarge(discharge.copy(id = 0L)).also { insertedId ->
+                    existingDischargesByStart[discharge.startTime] = discharge.copy(id = insertedId)
+                }
             if (discharge.id > 0L) dischargeIdMap[discharge.id] = targetId
         }
 
