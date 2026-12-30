@@ -27,6 +27,7 @@ import com.batterytracker.update.AppUpdateManager
 import com.batterytracker.update.UpdateCheckResult
 import com.batterytracker.update.UpdateUiController
 import com.batterytracker.utils.BatteryUtils
+import com.batterytracker.utils.MotionUtils
 import com.batterytracker.utils.ThemeManager
 import kotlinx.coroutines.launch
 
@@ -59,6 +60,19 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         enableHighRefreshRate()
+
+        if (intent.getBooleanExtra(EXTRA_FROM_SPLASH, false) && !MotionUtils.isReducedMotionEnabled(this)) {
+            binding.root.alpha = 0f
+            binding.root.scaleX = 0.96f
+            binding.root.scaleY = 0.96f
+            binding.root.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(240L)
+                .setInterpolator(MotionUtils.EASE_OUT_EXPO)
+                .start()
+        }
 
         updateController = UpdateUiController(
             context = this,
@@ -180,6 +194,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        const val EXTRA_FROM_SPLASH = "extra_from_splash"
         private var hasCheckedUpdatesThisSession = false
     }
 }
