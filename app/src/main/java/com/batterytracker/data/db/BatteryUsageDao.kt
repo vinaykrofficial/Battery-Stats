@@ -25,6 +25,15 @@ interface BatteryUsageDao {
     @Query("SELECT * FROM discharge_sessions ORDER BY startTime DESC LIMIT :limit")
     fun observeRecentDischarges(limit: Int = 40): Flow<List<DischargeSession>>
 
+    @Query("SELECT * FROM discharge_sessions ORDER BY startTime ASC")
+    suspend fun getAllDischargeSessionsOnce(): List<DischargeSession>
+
+    @Query("SELECT * FROM discharge_samples ORDER BY timestamp ASC")
+    suspend fun getAllDischargeSamplesOnce(): List<DischargeSample>
+
+    @Query("SELECT * FROM daily_care_records ORDER BY date ASC")
+    suspend fun getAllCareRecordsOnce(): List<DailyCareRecord>
+
     @Query("SELECT * FROM discharge_sessions WHERE fromFull = 1 ORDER BY startTime DESC LIMIT :limit")
     fun observeFullDischarges(limit: Int = 20): Flow<List<DischargeSession>>
 
