@@ -165,6 +165,62 @@ object SyncBackupManager {
         return root.toString(2)
     }
 
+    fun serializeBackupJson(
+        sessions: List<ChargeSession>,
+        telemetry: List<ChargeTelemetryPoint>,
+        discharges: List<DischargeSession>,
+        samples: List<DischargeSample>,
+        careRecords: List<DailyCareRecord>,
+        exportedAtMs: Long = System.currentTimeMillis()
+    ): String {
+        val root = JSONObject(serializeBackupJson(sessions, telemetry, exportedAtMs))
+        val dischargeArray = JSONArray()
+        discharges.forEach { d ->
+            dischargeArray.put(JSONObject().apply {
+                put("id", d.id)
+                put("startTime", d.startTime)
+                put("endTime", d.endTime ?: JSONObject.NULL)
+                put("startPercent", d.startPercent)
+                put("endPercent", d.endPercent ?: JSONObject.NULL)
+                put("startChargeUah", d.startChargeUah)
+                put("endChargeUah", d.endChargeUah)
+                put("screenOnMs", d.screenOnMs)
+                put("screenOffMs", d.screenOffMs)
+                put("deepSleepMs", d.deepSleepMs)
+                put("wifiScreenOnMs", d.wifiScreenOnMs)
+                put("wifiScreenOffMs", d.wifiScreenOffMs)
+                put("mobileScreenOnMs", d.mobileScreenOnMs)
+                put("mobileScreenOffMs", d.mobileScreenOffMs)
+                put("fromFull", d.fromFull)
+                put("date", d.date)
+            })
+        }
+        root.put("dischargeSessions", dischargeArray)
+
+        val sampleArray = JSONArray()
+        samples.forEach { s ->
+            sampleArray.put(JSONObject().apply {
+                put("dischargeSessionId", s.dischargeSessionId)
+                put("timestamp", s.timestamp)
+                put("batteryPercent", s.batteryPercent)
+                put("isScreenOn", s.isScreenOn)
+            })
+        }
+        root.put("dischargeSamples", sampleArray)
+
+        val careArray = JSONArray()
+        careRecords.forEach { record ->
+            careArray.put(JSONObject().apply {
+                put("date", record.date)
+                put("timeAt100Ms", record.timeAt100Ms)
+                put("minPercentSeen", record.minPercentSeen)
+                put("maxTempC", record.maxTempC.toDouble())
+            })
+        }
+        root.put("careRecords", careArray)
+        return root.toString(2)
+    }
+
     fun parseBackupJson(jsonText: String): BackupPayload {
         val root = JSONObject(jsonText)
         val exportedAt = root.optLong("exportedAt", 0L)
@@ -202,7 +258,56 @@ object SyncBackupManager {
             )
         }
 
-        return BackupPayload(exportedAt, sessions, telemetry)
+        val discharges = mutableListOf<DischargeSession>()
+        val dischargeArray = root.optJSONArray("dischargeSessions") ?: JSONArray()
+        for (i in 0 until dischargeArray.length()) {
+            val o = dischargeArray.getJSONObject(i)
+            discharges += DischargeSession(
+                id = o.optLong("id", 0L),
+                startTime = o.getLong("startTime"),
+                endTime = if (o.isNull("endTime")) null else o.optLong("endTime"),
+                startPercent = o.getInt("startPercent"),
+                endPercent = if (o.isNull("endPercent")) null else o.optInt("endPercent"),
+                startChargeUah = o.optLong("startChargeUah", 0L),
+                endChargeUah = o.optLong("endChargeUah", 0L),
+                screenOnMs = o.optLong("screenOnMs", 0L),
+                screenOffMs = o.optLong("screenOffMs", 0L),
+                deepSleepMs = o.optLong("deepSleepMs", 0L),
+                wifiScreenOnMs = o.optLong("wifiScreenOnMs", 0L),
+                wifiScreenOffMs = o.optLong("wifiScreenOffMs", 0L),
+                mobileScreenOnMs = o.optLong("mobileScreenOnMs", 0L),
+                mobileScreenOffMs = o.optLong("mobileScreenOffMs", 0L),
+                fromFull = o.optBoolean("fromFull", false),
+                date = o.getString("date")
+            )
+        }
+
+        val samples = mutableListOf<DischargeSample>()
+        val sampleArray = root.optJSONArray("dischargeSamples") ?: JSONArray()
+        for (i in 0 until sampleArray.length()) {
+            val o = sampleArray.getJSONObject(i)
+            samples += DischargeSample(
+                id = 0L,
+                dischargeSessionId = o.getLong("dischargeSessionId"),
+                timestamp = o.getLong("timestamp"),
+                batteryPercent = o.getInt("batteryPercent"),
+                isScreenOn = o.optBoolean("isScreenOn", false)
+            )
+        }
+
+        val careRecords = mutableListOf<DailyCareRecord>()
+        val careArray = root.optJSONArray("careRecords") ?: JSONArray()
+        for (i in 0 until careArray.length()) {
+            val o = careArray.getJSONObject(i)
+            careRecords += DailyCareRecord(
+                date = o.getString("date"),
+                timeAt100Ms = o.optLong("timeAt100Ms", 0L),
+                minPercentSeen = o.optInt("minPercentSeen", 100),
+                maxTempC = o.optDouble("maxTempC", 0.0).toFloat()
+            )
+        }
+
+        return BackupPayload(exportedAt, sessions, telemetry, discharges, samples, careRecords)
     }
 
     suspend fun syncToGoogleDrive(
