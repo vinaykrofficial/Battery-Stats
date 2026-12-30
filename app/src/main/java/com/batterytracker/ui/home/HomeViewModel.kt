@@ -33,20 +33,18 @@ class HomeViewModel(private val repository: ChargeRepository) : ViewModel() {
     val activeDischarge: LiveData<DischargeSession?> =
         repository.observeActiveDischargeSession().asLiveData()
 
-    val todayCount: LiveData<Int> = todaySessions.map { it.size }
+    val todayCount: LiveData<Int> = todaySessions.map { sessions ->
+        computeTodayCount(sessions, _todayDate.value ?: BatteryUtils.todayDateString())
+    }
 
     val totalPercentAdded: LiveData<Int> = todaySessions.map { sessions ->
-        sessions.sumOf { session ->
-            val end = session.endPercent ?: session.startPercent
-            maxOf(0, end - session.startPercent)
-        }
+        computeTodayPercentAdded(sessions, _todayDate.value ?: BatteryUtils.todayDateString())
     }
 
     val totalDurationMs: LiveData<Long> = todaySessions.map { sessions ->
-        sessions.sumOf { session ->
-            val end = session.endTime ?: System.currentTimeMillis()
-            (end - session.startTime).coerceAtLeast(0L)
-        }
+        val today = _todayDate.value ?: BatteryUtils.todayDateString()
+        val (dayStart, dayEnd) = BatteryUtils.dayBoundsMillis(today)
+        computeTodayDurationMs(sessions, dayStart, dayEnd, System.currentTimeMillis())
     }
 
     fun refreshToday() {
@@ -65,6 +63,31 @@ class HomeViewModel(private val repository: ChargeRepository) : ViewModel() {
     fun restoreSession(session: ChargeSession) {
         viewModelScope.launch {
             repository.insert(session)
+        }
+    }
+
+    companion object {
+        /** Count and percentage gain belong to the date on which a charge began. */
+        fun computeTodayCount(sessions: List<ChargeSession>, date: String): Int =
+            sessions.count { it.date == date }
+
+        fun computeTodayPercentAdded(sessions: List<ChargeSession>, date: String): Int =
+            sessions.filter { it.date == date }.sumOf { session ->
+                val end = session.endPercent ?: session.startPercent
+                (end - session.startPercent).coerceAtLeast(0)
+            }
+
+        /** Attribute only the portion of each session that overlaps the selected calendar day. */
+        fun computeTodayDurationMs(
+            sessions: List<ChargeSession>,
+            dayStartMs: Long,
+            dayEndMs: Long,
+            nowMs: Long
+        ): Long = sessions.sumOf { session ->
+            val sessionEnd = session.endTime ?: nowMs
+            val overlapStart = maxOf(session.startTime, dayStartMs)
+            val overlapEnd = minOf(sessionEnd, dayEndMs)
+            (overlapEnd - overlapStart).coerceAtLeast(0L)
         }
     }
 }
