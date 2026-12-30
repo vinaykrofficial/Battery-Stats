@@ -18,8 +18,10 @@ import androidx.navigation.ui.NavigationUI
 import androidx.navigation.ui.setupWithNavController
 import com.batterytracker.BuildConfig
 import com.batterytracker.R
+import com.batterytracker.data.repository.BatterySessionReconciler
 import com.batterytracker.databinding.ActivityMainBinding
 import com.batterytracker.service.ChargingService
+import com.batterytracker.service.ChargingWatchdogJobService
 import com.batterytracker.ui.onboarding.OnboardingActivity
 import com.batterytracker.update.AppUpdateManager
 import com.batterytracker.update.UpdateCheckResult
@@ -148,10 +150,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun syncActiveChargingIfNeeded() {
-        if (ThemeManager.isAutoTrackEnabled(this) && BatteryUtils.isCharging(this)) {
-            ChargingService.start(this, forceNew = false)
+    override fun onResume() {
+        super.onResume()
+        if (ThemeManager.hasCompletedOnboarding(this)) {
+            syncActiveChargingIfNeeded()
         }
+    }
+
+    private fun syncActiveChargingIfNeeded() {
+        if (!ThemeManager.isAutoTrackEnabled(this)) return
+        ChargingWatchdogJobService.schedule(this)
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            BatterySessionReconciler.reconcileCurrentPowerState(applicationContext)
+        }
+        ChargingService.startMonitorSafely(this, forceNewCharge = false)
     }
 
     private fun requestNotificationPermission() {

@@ -4,23 +4,34 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.batterytracker.BatteryTrackerApp
 import com.batterytracker.R
 import com.batterytracker.data.db.ChargeDatabase
-import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.db.ChargeTelemetryPoint
+import com.batterytracker.data.db.DischargeSample
+import com.batterytracker.data.repository.BatterySessionReconciler
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.ui.MainActivity
+import com.batterytracker.utils.BatteryHealthEngine
+import com.batterytracker.utils.BatteryMonitorPrefs
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.ChargingTechDetector
 import com.batterytracker.utils.LivePowerTelemetry
+import com.batterytracker.utils.ThemeManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,33 +44,78 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+/**
+ * Always-on Battery Monitor foreground service tracking both Charging sessions and On-Battery
+ * usage (screen-on/off, kernel deep sleep, Wi-Fi/Mobile duration), Time at 100%, Calibration,
+ * Quiet notification mode, and Charge/Temperature alerts.
+ */
 class ChargingService : Service() {
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private lateinit var repository: ChargeRepository
+
     private var receiverRegistered = false
+    private var periodicJob: Job? = null
+
     private var activeSessionId: Long = -1L
     private var activeSessionStartTime: Long = 0L
     private var activeSessionStartPercent: Int = 0
     private var activeSessionDate: String = ""
     private var activeChargeType: String = "AC"
-    private var lastRecordedPercent: Int = -1
-    private var lastRecordedTimestamp: Long = 0L
-    private var periodicJob: Job? = null
-    private var isFinalizing = false
 
-    private val liveBatteryReceiver = object : BroadcastReceiver() {
+    private var lastTelemetrySampleMs: Long = 0L
+    private var lastTelemetryPercent: Int = -1
+    private var lastDischargeSampleMs: Long = 0L
+    private var lastDischargeSamplePercent: Int = -1
+    private var lastDischargeSampleScreenOn: Boolean? = null
+
+    private var lastTickWallMs: Long = 0L
+    private var lastTickElapsedMs: Long = 0L
+    private var lastTickUptimeMs: Long = 0L
+    private var lastScreenActive: Boolean = false
+    private var quietNotificationShown: Boolean = false
+
+    private val liveMonitorReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_BATTERY_CHANGED -> {
-                    if (activeSessionId > 0L) {
-                        val telemetry = ChargingTechDetector.readLiveTelemetry(applicationContext, intent)
-                        maybeRecordTelemetry(telemetry, force = telemetry.batteryPercent != lastRecordedPercent)
-                        updateNotification(telemetry)
+                Intent.ACTION_POWER_CONNECTED -> {
+                    serviceScope.launch {
+                        accountTimeDelta(ChargingTechDetector.readLiveTelemetry(applicationContext, intent))
+                        val session = BatterySessionReconciler.ensureChargingSessionStarted(
+                            applicationContext,
+                            forceNew = true
+                        )
+                        syncLocalChargeVars(session.id, session.startTime, session.startPercent, session.date, session.chargeType)
+                        val t = ChargingTechDetector.readLiveTelemetry(applicationContext, intent)
+                        checkAlerts(t)
+                        withContext(Dispatchers.Main) { updateMonitorNotification(t) }
                     }
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> {
-                    finalizeAndStop()
+                    serviceScope.launch {
+                        accountTimeDelta(ChargingTechDetector.readLiveTelemetry(applicationContext, intent))
+                        BatterySessionReconciler.finalizeChargingAndStartDischarge(applicationContext)
+                        clearLocalChargeVars()
+                        val t = ChargingTechDetector.readLiveTelemetry(applicationContext, intent)
+                        withContext(Dispatchers.Main) { updateMonitorNotification(t) }
+                    }
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF -> {
+                    serviceScope.launch {
+                        val t = ChargingTechDetector.readLiveTelemetry(applicationContext)
+                        accountTimeDelta(t)
+                        lastScreenActive = isScreenCountedActive()
+                        if (!t.isCharging) {
+                            recordDischargeSampleIfNeeded(t, force = true)
+                        }
+                        withContext(Dispatchers.Main) { updateMonitorNotification(t) }
+                    }
+                }
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    val telemetry = ChargingTechDetector.readLiveTelemetry(applicationContext, intent)
+                    serviceScope.launch {
+                        handleBatteryTick(telemetry)
+                    }
                 }
             }
         }
@@ -68,198 +124,328 @@ class ChargingService : Service() {
     override fun onCreate() {
         super.onCreate()
         val db = ChargeDatabase.getInstance(applicationContext)
-        repository = ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao())
+        repository = ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao(), db.batteryUsageDao())
+
+        lastTickWallMs = System.currentTimeMillis()
+        lastTickElapsedMs = SystemClock.elapsedRealtime()
+        lastTickUptimeMs = SystemClock.uptimeMillis()
+        lastScreenActive = isScreenCountedActive()
+
         startForeground(BatteryTrackerApp.NOTIFICATION_ID, buildInitialNotification())
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
         }
         ContextCompat.registerReceiver(
             this,
-            liveBatteryReceiver,
+            liveMonitorReceiver,
             filter,
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         receiverRegistered = true
+        ChargingWatchdogJobService.schedule(applicationContext)
         startPeriodicSampler()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP_MONITOR -> {
+                serviceScope.launch {
+                    withContext(NonCancellable) {
+                        val t = ChargingTechDetector.readLiveTelemetry(applicationContext)
+                        accountTimeDelta(t)
+                    }
+                    withContext(Dispatchers.Main) {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
+                }
+                return START_NOT_STICKY
+            }
+            ACTION_REFRESH_NOTIFICATION -> {
+                quietNotificationShown = false
+                serviceScope.launch {
+                    val t = ChargingTechDetector.readLiveTelemetry(applicationContext)
+                    withContext(Dispatchers.Main) { updateMonitorNotification(t) }
+                }
+            }
+            else -> {
+                if (!ThemeManager.isAutoTrackEnabled(applicationContext)) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                val forceNew = intent?.getBooleanExtra(EXTRA_FORCE_NEW, false) ?: false
+                serviceScope.launch {
+                    BatterySessionReconciler.reconcileCurrentPowerState(applicationContext)
+                    if (forceNew && BatteryUtils.isCharging(applicationContext)) {
+                        val session = BatterySessionReconciler.ensureChargingSessionStarted(
+                            applicationContext,
+                            forceNew = true
+                        )
+                        syncLocalChargeVars(session.id, session.startTime, session.startPercent, session.date, session.chargeType)
+                    } else {
+                        repository.getActiveSession()?.let { s ->
+                            syncLocalChargeVars(s.id, s.startTime, s.startPercent, s.date, s.chargeType)
+                        }
+                    }
+                    val t = ChargingTechDetector.readLiveTelemetry(applicationContext)
+                    withContext(Dispatchers.Main) { updateMonitorNotification(t) }
+                }
+            }
+        }
+        return START_STICKY
     }
 
     private fun startPeriodicSampler() {
         periodicJob?.cancel()
         periodicJob = serviceScope.launch {
             while (isActive) {
-                delay(15_000L)
-                if (activeSessionId > 0L && !isFinalizing) {
-                    val telemetry = ChargingTechDetector.readLiveTelemetry(applicationContext)
-                    maybeRecordTelemetry(telemetry, force = false)
-                    withContext(Dispatchers.Main) {
-                        updateNotification(telemetry)
-                    }
-                }
+                val interval = if (BatteryUtils.isCharging(applicationContext)) 15_000L else 30_000L
+                delay(interval)
+                if (!ThemeManager.isAutoTrackEnabled(applicationContext)) continue
+                val telemetry = ChargingTechDetector.readLiveTelemetry(applicationContext)
+                handleBatteryTick(telemetry)
             }
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_STOP_CHARGING -> {
-                finalizeAndStop()
-                return START_NOT_STICKY
+    private suspend fun handleBatteryTick(telemetry: LivePowerTelemetry) {
+        accountTimeDelta(telemetry)
+        if (telemetry.isCharging) {
+            if (activeSessionId <= 0L) {
+                val s = BatterySessionReconciler.ensureChargingSessionStarted(applicationContext, forceNew = false)
+                syncLocalChargeVars(s.id, s.startTime, s.startPercent, s.date, s.chargeType)
             }
-            else -> {
-                val forceNewSession = intent?.getBooleanExtra(EXTRA_FORCE_NEW, false) ?: false
-                startOrResumeSession(forceNewSession)
+            maybeRecordChargingTelemetry(telemetry)
+            BatteryHealthEngine.updateCalibrationIfEligible(
+                applicationContext,
+                telemetry.batteryPercent,
+                BatteryHealthEngine.readChargeCounterUah(applicationContext)
+            )
+        } else {
+            if (activeSessionId > 0L) {
+                BatterySessionReconciler.finalizeChargingAndStartDischarge(applicationContext)
+                clearLocalChargeVars()
+            } else if (repository.getActiveDischargeSession() == null) {
+                BatterySessionReconciler.reconcileCurrentPowerState(applicationContext)
             }
+            recordDischargeSampleIfNeeded(telemetry, force = false)
         }
-        return START_STICKY
-    }
 
-    private fun startOrResumeSession(forceNewSession: Boolean) {
-        val now = System.currentTimeMillis()
-        val telemetry = ChargingTechDetector.readLiveTelemetry(applicationContext)
-        val batteryPercent = telemetry.batteryPercent
-        val chargeType = telemetry.plugLabel.takeIf { it != "Battery" } ?: "AC"
-        val date = BatteryUtils.todayDateString()
-
-        serviceScope.launch {
-            val existing = repository.getActiveSession()
-            if (existing != null && !forceNewSession) {
-                activeSessionId = existing.id
-                activeSessionStartTime = existing.startTime
-                activeSessionStartPercent = existing.startPercent
-                activeSessionDate = existing.date
-                activeChargeType = existing.chargeType
-            } else {
-                if (existing != null) {
-                    repository.update(
-                        existing.copy(
-                            endTime = now - 1,
-                            endPercent = batteryPercent
-                        )
-                    )
-                }
-                val session = ChargeSession(
-                    startTime = now,
-                    startPercent = batteryPercent,
-                    date = date,
-                    chargeType = chargeType
-                )
-                activeSessionId = repository.insert(session)
-                activeSessionStartTime = now
-                activeSessionStartPercent = batteryPercent
-                activeSessionDate = date
-                activeChargeType = chargeType
-                lastRecordedPercent = -1
-                lastRecordedTimestamp = 0L
-            }
-
-            maybeRecordTelemetry(telemetry, force = true)
-
-            withContext(Dispatchers.Main) {
-                updateNotification(telemetry)
-            }
+        checkAlerts(telemetry)
+        withContext(Dispatchers.Main) {
+            updateMonitorNotification(telemetry)
         }
     }
 
-    private fun maybeRecordTelemetry(telemetry: LivePowerTelemetry, force: Boolean) {
-        val sessionId = activeSessionId
-        if (sessionId <= 0L || isFinalizing) return
-        val now = System.currentTimeMillis()
-        val percentChanged = telemetry.batteryPercent != lastRecordedPercent
-        val intervalElapsed = (now - lastRecordedTimestamp) >= 15_000L
-        if (!force && !percentChanged && !intervalElapsed) return
+    private suspend fun accountTimeDelta(telemetry: LivePowerTelemetry) {
+        val nowWall = System.currentTimeMillis()
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val nowUptime = SystemClock.uptimeMillis()
 
-        lastRecordedPercent = telemetry.batteryPercent
-        lastRecordedTimestamp = now
+        val wallDelta = (nowWall - lastTickWallMs).coerceIn(0L, 600_000L)
+        val elapsedDelta = (nowElapsed - lastTickElapsedMs).coerceAtLeast(0L)
+        val uptimeDelta = (nowUptime - lastTickUptimeMs).coerceAtLeast(0L)
+        val deepSleepDelta = if (elapsedDelta > uptimeDelta) (elapsedDelta - uptimeDelta).coerceAtMost(wallDelta) else 0L
 
-        val protocol = ChargingTechDetector.detectActiveProtocol(telemetry).protocolName
-        val point = ChargeTelemetryPoint(
-            sessionId = sessionId,
-            date = activeSessionDate.ifBlank { BatteryUtils.todayDateString() },
-            timestamp = now,
+        val wasScreenActive = lastScreenActive
+        lastTickWallMs = nowWall
+        lastTickElapsedMs = nowElapsed
+        lastTickUptimeMs = nowUptime
+        lastScreenActive = isScreenCountedActive()
+
+        val today = BatteryUtils.dateStringFromEpoch(nowWall)
+        val timeAt100Add = if (telemetry.isCharging && telemetry.batteryPercent >= 100) wallDelta else 0L
+        BatterySessionReconciler.updateCareRecordSnapshot(
+            repository = repository,
+            date = today,
             batteryPercent = telemetry.batteryPercent,
-            currentMa = telemetry.currentMa,
-            voltageMv = telemetry.voltageMv,
-            powerWatts = telemetry.powerWatts,
-            temperatureC = telemetry.temperatureC,
-            detectedProtocol = protocol
+            tempC = telemetry.temperatureC,
+            addTimeAt100Ms = timeAt100Add
         )
 
-        serviceScope.launch {
-            repository.insertTelemetry(point)
+        if (!telemetry.isCharging && wallDelta > 0L) {
+            val activeDischarge = repository.getActiveDischargeSession() ?: return
+            val screenOnAdd = if (wasScreenActive) wallDelta else 0L
+            val screenOffAdd = if (!wasScreenActive) wallDelta else 0L
+            val (onWifi, onMobile) = activeNetworkTransport()
+
+            val updated = activeDischarge.copy(
+                screenOnMs = activeDischarge.screenOnMs + screenOnAdd,
+                screenOffMs = activeDischarge.screenOffMs + screenOffAdd,
+                deepSleepMs = activeDischarge.deepSleepMs + (if (!wasScreenActive) deepSleepDelta else 0L),
+                wifiScreenOnMs = activeDischarge.wifiScreenOnMs + (if (onWifi && wasScreenActive) wallDelta else 0L),
+                wifiScreenOffMs = activeDischarge.wifiScreenOffMs + (if (onWifi && !wasScreenActive) wallDelta else 0L),
+                mobileScreenOnMs = activeDischarge.mobileScreenOnMs + (if (onMobile && wasScreenActive) wallDelta else 0L),
+                mobileScreenOffMs = activeDischarge.mobileScreenOffMs + (if (onMobile && !wasScreenActive) wallDelta else 0L),
+                endChargeUah = BatteryHealthEngine.readChargeCounterUah(applicationContext)
+            )
+            repository.updateDischarge(updated)
         }
     }
 
-    private fun finalizeAndStop() {
-        if (isFinalizing) return
-        isFinalizing = true
-        periodicJob?.cancel()
-        val endTime = System.currentTimeMillis()
-        val telemetry = ChargingTechDetector.readLiveTelemetry(applicationContext)
-        val endPercent = telemetry.batteryPercent
+    private suspend fun maybeRecordChargingTelemetry(telemetry: LivePowerTelemetry) {
+        val sid = activeSessionId
+        if (sid <= 0L) return
+        val now = System.currentTimeMillis()
+        if (telemetry.batteryPercent == lastTelemetryPercent && (now - lastTelemetrySampleMs) < 15_000L) {
+            return
+        }
+        lastTelemetryPercent = telemetry.batteryPercent
+        lastTelemetrySampleMs = now
+        val protocol = ChargingTechDetector.detectActiveProtocol(telemetry).protocolName
+        repository.insertTelemetry(
+            ChargeTelemetryPoint(
+                sessionId = sid,
+                date = activeSessionDate.ifBlank { BatteryUtils.dateStringFromEpoch(now) },
+                timestamp = now,
+                batteryPercent = telemetry.batteryPercent,
+                currentMa = telemetry.currentMa,
+                voltageMv = telemetry.voltageMv,
+                powerWatts = telemetry.powerWatts,
+                temperatureC = telemetry.temperatureC,
+                detectedProtocol = protocol
+            )
+        )
+    }
 
-        serviceScope.launch {
-            withContext(NonCancellable) {
-                val active = repository.getActiveSession()
-                if (active != null) {
-                    val protocol = ChargingTechDetector.detectActiveProtocol(telemetry).protocolName
-                    repository.insertTelemetry(
-                        ChargeTelemetryPoint(
-                            sessionId = active.id,
-                            date = active.date,
-                            timestamp = endTime,
-                            batteryPercent = endPercent,
-                            currentMa = telemetry.currentMa,
-                            voltageMv = telemetry.voltageMv,
-                            powerWatts = telemetry.powerWatts,
-                            temperatureC = telemetry.temperatureC,
-                            detectedProtocol = protocol
-                        )
+    private suspend fun recordDischargeSampleIfNeeded(telemetry: LivePowerTelemetry, force: Boolean) {
+        val active = repository.getActiveDischargeSession() ?: return
+        val now = System.currentTimeMillis()
+        val screenOn = isScreenCountedActive()
+        val changed = telemetry.batteryPercent != lastDischargeSamplePercent ||
+            screenOn != lastDischargeSampleScreenOn ||
+            (now - lastDischargeSampleMs) >= 300_000L
+        if (!force && !changed) return
+
+        lastDischargeSampleMs = now
+        lastDischargeSamplePercent = telemetry.batteryPercent
+        lastDischargeSampleScreenOn = screenOn
+        repository.insertDischargeSample(
+            DischargeSample(
+                dischargeSessionId = active.id,
+                timestamp = now,
+                batteryPercent = telemetry.batteryPercent,
+                isScreenOn = screenOn
+            )
+        )
+    }
+
+    private fun checkAlerts(telemetry: LivePowerTelemetry) {
+        val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        if (telemetry.isCharging && BatteryMonitorPrefs.isChargeAlertEnabled(applicationContext)) {
+            val targetPct = BatteryMonitorPrefs.getChargeAlertThreshold(applicationContext)
+            if (telemetry.batteryPercent >= targetPct &&
+                activeSessionId > 0L &&
+                BatteryMonitorPrefs.getLastChargeAlertSessionId(applicationContext) != activeSessionId
+            ) {
+                BatteryMonitorPrefs.setLastChargeAlertSessionId(applicationContext, activeSessionId)
+                mgr.notify(
+                    BatteryTrackerApp.ALERT_CHARGE_NOTIFICATION_ID,
+                    buildAlertNotification(
+                        title = "Charge Target Reached (${telemetry.batteryPercent}%)",
+                        text = "Battery reached your ${targetPct}% alert limit — unplug to reduce battery wear."
                     )
-                    repository.update(
-                        active.copy(
-                            endTime = endTime,
-                            endPercent = endPercent
-                        )
-                    )
-                }
+                )
             }
-            withContext(Dispatchers.Main) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+        }
+
+        if (BatteryMonitorPrefs.isTempAlertEnabled(applicationContext)) {
+            val limitC = BatteryMonitorPrefs.getTempAlertThresholdC(applicationContext)
+            val now = System.currentTimeMillis()
+            val lastAlert = BatteryMonitorPrefs.getLastTempAlertMs(applicationContext)
+            if (telemetry.temperatureC >= limitC.toFloat() && (now - lastAlert) >= 600_000L) {
+                BatteryMonitorPrefs.setLastTempAlertMs(applicationContext, now)
+                val formattedTemp = String.format(Locale.getDefault(), "%.1f °C", telemetry.temperatureC)
+                mgr.notify(
+                    BatteryTrackerApp.ALERT_TEMP_NOTIFICATION_ID,
+                    buildAlertNotification(
+                        title = "High Battery Temperature ($formattedTemp)",
+                        text = "Battery reached your ${limitC} °C limit. Consider pausing fast charging or heavy use."
+                    )
+                )
             }
         }
     }
 
-    private fun updateNotification(telemetry: LivePowerTelemetry) {
+    private suspend fun updateMonitorNotification(telemetry: LivePowerTelemetry) {
+        val hide = BatteryMonitorPrefs.isHideNotification(applicationContext)
+        if (hide) {
+            if (!quietNotificationShown) {
+                quietNotificationShown = true
+                notifyMonitor(buildQuietNotification())
+            }
+            return
+        }
+        quietNotificationShown = false
+        val note = if (telemetry.isCharging) {
+            buildChargingNotification(telemetry)
+        } else {
+            val discharge = repository.getActiveDischargeSession()
+            buildOnBatteryNotification(telemetry, discharge)
+        }
+        notifyMonitor(note)
+    }
+
+    private fun notifyMonitor(notification: Notification) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(BatteryTrackerApp.NOTIFICATION_ID, buildChargingNotification(telemetry))
+        manager.notify(BatteryTrackerApp.NOTIFICATION_ID, notification)
+    }
+
+    private fun syncLocalChargeVars(id: Long, startTime: Long, startPct: Int, date: String, chargeType: String) {
+        activeSessionId = id
+        activeSessionStartTime = startTime
+        activeSessionStartPercent = startPct
+        activeSessionDate = date
+        activeChargeType = chargeType
+    }
+
+    private fun clearLocalChargeVars() {
+        activeSessionId = -1L
+        activeSessionStartTime = 0L
+        activeSessionStartPercent = 0
+        activeSessionDate = ""
+        lastTelemetryPercent = -1
+    }
+
+    private fun isScreenCountedActive(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (pm.isInteractive) return true
+        if (!BatteryMonitorPrefs.isCountCallsAndAuto(applicationContext)) return false
+
+        val inCall = runCatching {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION
+        }.getOrDefault(false)
+        if (inCall) return true
+
+        val inCarMode = runCatching {
+            val ui = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
+            ui.currentModeType == Configuration.UI_MODE_TYPE_CAR
+        }.getOrDefault(false)
+        return inCarMode
+    }
+
+    private fun activeNetworkTransport(): Pair<Boolean, Boolean> {
+        return runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return@runCatching false to false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) to
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+        }.getOrDefault(false to false)
     }
 
     override fun onDestroy() {
         periodicJob?.cancel()
         if (receiverRegistered) {
-            try {
-                unregisterReceiver(liveBatteryReceiver)
-            } catch (_: Exception) {
-            }
+            runCatching { unregisterReceiver(liveMonitorReceiver) }
             receiverRegistered = false
-        }
-        if (!isFinalizing) {
-            val endTime = System.currentTimeMillis()
-            val endPercent = BatteryUtils.getCurrentBatteryPercent(applicationContext)
-            CoroutineScope(Dispatchers.IO).launch {
-                val active = repository.getActiveSession()
-                if (active != null && !BatteryUtils.isCharging(applicationContext)) {
-                    repository.update(
-                        active.copy(
-                            endTime = endTime,
-                            endPercent = endPercent
-                        )
-                    )
-                }
-            }
         }
         serviceScope.cancel()
         super.onDestroy()
@@ -267,61 +453,137 @@ class ChargingService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun buildInitialNotification(): Notification {
-        val pendingIntent = PendingIntent.getActivity(
+    private fun launchAppPendingIntent(): PendingIntent {
+        return PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    private fun buildInitialNotification(): Notification {
+        if (BatteryMonitorPrefs.isHideNotification(this)) return buildQuietNotification()
         return NotificationCompat.Builder(this, BatteryTrackerApp.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_bolt)
             .setContentTitle("BatteryTracker")
-            .setContentText("Monitoring charging session...")
-            .setContentIntent(pendingIntent)
+            .setContentText("Monitoring battery health & usage...")
+            .setContentIntent(launchAppPendingIntent())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }
 
+    private fun buildQuietNotification(): Notification {
+        return NotificationCompat.Builder(this, BatteryTrackerApp.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_bolt)
+            .setContentTitle("BatteryTracker Monitor Active")
+            .setContentText("Quiet mode • Tracking charges & usage in background")
+            .setContentIntent(launchAppPendingIntent())
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .build()
+    }
+
     private fun buildChargingNotification(telemetry: LivePowerTelemetry): Notification {
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE
-        )
-        val startFormatted = BatteryUtils.formatTime(activeSessionStartTime)
+        val startFormatted = BatteryUtils.formatTime(activeSessionStartTime.takeIf { it > 0L } ?: System.currentTimeMillis())
         val currentPercent = telemetry.batteryPercent
         val gained = (currentPercent - activeSessionStartPercent).coerceAtLeast(0)
-        val elapsed = BatteryUtils.formatDuration(activeSessionStartTime, System.currentTimeMillis())
+        val elapsed = BatteryUtils.formatDuration(
+            activeSessionStartTime.takeIf { it > 0L } ?: System.currentTimeMillis(),
+            System.currentTimeMillis()
+        )
         val powerStr = if (telemetry.powerWatts > 0.1f) {
-            String.format(Locale.getDefault(), " • %.1fW", telemetry.powerWatts)
+            String.format(Locale.getDefault(), " • %.1f W", telemetry.powerWatts)
         } else ""
 
         return NotificationCompat.Builder(this, BatteryTrackerApp.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_bolt)
             .setContentTitle("Charging ($activeChargeType) • $currentPercent% (+$gained%)$powerStr")
-            .setContentText("Started $startFormatted (${activeSessionStartPercent}%) • $elapsed")
-            .setContentIntent(pendingIntent)
+            .setContentText("Started $startFormatted ($activeSessionStartPercent%) • $elapsed")
+            .setContentIntent(launchAppPendingIntent())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }
 
+    private fun buildOnBatteryNotification(
+        telemetry: LivePowerTelemetry,
+        discharge: com.batterytracker.data.db.DischargeSession?
+    ): Notification {
+        val now = System.currentTimeMillis()
+        val startMs = discharge?.startTime ?: now
+        val totalOnBattery = BatteryUtils.formatSpacedDuration(now - startMs)
+        val screenOn = BatteryUtils.formatSpacedDuration(discharge?.screenOnMs ?: 0L)
+        val usedPct = ((discharge?.startPercent ?: telemetry.batteryPercent) - telemetry.batteryPercent).coerceAtLeast(0)
+        val sinceTime = BatteryUtils.formatTime(startMs)
+
+        return NotificationCompat.Builder(this, BatteryTrackerApp.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_bolt)
+            .setContentTitle("On Battery • $totalOnBattery Since $sinceTime")
+            .setContentText("Screen On $screenOn • $usedPct% Used Since Unplug")
+            .setContentIntent(launchAppPendingIntent())
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+    }
+
+    private fun buildAlertNotification(title: String, text: String): Notification {
+        return NotificationCompat.Builder(this, BatteryTrackerApp.ALERTS_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_bolt)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(launchAppPendingIntent())
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+    }
+
     companion object {
-        const val ACTION_START_CHARGING = "com.batterytracker.action.START_CHARGING"
-        const val ACTION_STOP_CHARGING = "com.batterytracker.action.STOP_CHARGING"
+        const val ACTION_START_MONITOR = "com.batterytracker.action.START_MONITOR"
+        const val ACTION_STOP_MONITOR = "com.batterytracker.action.STOP_MONITOR"
+        const val ACTION_REFRESH_NOTIFICATION = "com.batterytracker.action.REFRESH_NOTIFICATION"
         const val EXTRA_FORCE_NEW = "extra_force_new"
 
         fun start(context: Context, forceNew: Boolean) {
-            val intent = Intent(context, ChargingService::class.java).apply {
-                action = ACTION_START_CHARGING
-                putExtra(EXTRA_FORCE_NEW, forceNew)
+            startMonitorSafely(context, forceNewCharge = forceNew)
+        }
+
+        fun startMonitorSafely(context: Context, forceNewCharge: Boolean = false) {
+            val appCtx = context.applicationContext
+            if (!ThemeManager.isAutoTrackEnabled(appCtx)) return
+            val intent = Intent(appCtx, ChargingService::class.java).apply {
+                action = ACTION_START_MONITOR
+                putExtra(EXTRA_FORCE_NEW, forceNewCharge)
             }
-            ContextCompat.startForegroundService(context, intent)
+            runCatching {
+                ContextCompat.startForegroundService(appCtx, intent)
+            }
+        }
+
+        fun stopMonitor(context: Context) {
+            val appCtx = context.applicationContext
+            val intent = Intent(appCtx, ChargingService::class.java).apply {
+                action = ACTION_STOP_MONITOR
+            }
+            runCatching { appCtx.startService(intent) }
+        }
+
+        fun refreshNotification(context: Context) {
+            val appCtx = context.applicationContext
+            if (!ThemeManager.isAutoTrackEnabled(appCtx)) return
+            val intent = Intent(appCtx, ChargingService::class.java).apply {
+                action = ACTION_REFRESH_NOTIFICATION
+            }
+            runCatching { appCtx.startService(intent) }
         }
     }
 }

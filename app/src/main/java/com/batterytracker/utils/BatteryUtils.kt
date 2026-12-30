@@ -60,6 +60,38 @@ object BatteryUtils {
         }
     }
 
+    fun formatSpacedDuration(totalMs: Long): String {
+        val safeMs = totalMs.coerceAtLeast(0L)
+        val totalMinutes = safeMs / 60_000L
+        val hours = totalMinutes / 60L
+        val minutes = totalMinutes % 60L
+        return when {
+            hours > 0 -> "$hours h $minutes m"
+            totalMinutes > 0 -> "$minutes m"
+            else -> "<1 m"
+        }
+    }
+
+    fun dayBoundsMillis(dateString: String): Pair<Long, Long> {
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val parsed = sdf.parse(dateString) ?: Date()
+            val cal = Calendar.getInstance().apply {
+                time = parsed
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val start = cal.timeInMillis
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+            start to (cal.timeInMillis - 1L)
+        } catch (_: Exception) {
+            val now = System.currentTimeMillis()
+            (now - 86_400_000L) to now
+        }
+    }
+
     fun formatTime(epochMs: Long): String {
         val sdf = SimpleDateFormat("HH:mm", Locale.getDefault())
         return sdf.format(Date(epochMs))

@@ -3,10 +3,9 @@ package com.batterytracker.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.batterytracker.data.db.ChargeDatabase
-import com.batterytracker.data.repository.ChargeRepository
+import com.batterytracker.data.repository.BatterySessionReconciler
 import com.batterytracker.service.ChargingService
-import com.batterytracker.utils.BatteryUtils
+import com.batterytracker.service.ChargingWatchdogJobService
 import com.batterytracker.utils.ThemeManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,22 +20,14 @@ class BootReceiver : BroadcastReceiver() {
         }
 
         val appContext = context.applicationContext
+        ChargingWatchdogJobService.schedule(appContext)
         val pendingResult = goAsync()
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val db = ChargeDatabase.getInstance(appContext)
-                val repo = ChargeRepository(db.chargeSessionDao())
-                val active = repo.getActiveSession()
-                if (active != null && !BatteryUtils.isCharging(appContext)) {
-                    repo.update(
-                        active.copy(
-                            endTime = System.currentTimeMillis(),
-                            endPercent = BatteryUtils.getCurrentBatteryPercent(appContext)
-                        )
-                    )
-                } else if (BatteryUtils.isCharging(appContext) && ThemeManager.isAutoTrackEnabled(appContext)) {
-                    ChargingService.start(appContext, forceNew = false)
+                BatterySessionReconciler.reconcileCurrentPowerState(appContext)
+                if (ThemeManager.isAutoTrackEnabled(appContext)) {
+                    ChargingService.startMonitorSafely(appContext, forceNewCharge = false)
                 }
             } finally {
                 pendingResult.finish()

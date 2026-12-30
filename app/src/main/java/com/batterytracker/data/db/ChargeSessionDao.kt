@@ -16,6 +16,14 @@ interface ChargeSessionDao {
     @Update
     suspend fun update(session: ChargeSession)
 
+    @Query(
+        "SELECT * FROM charge_sessions WHERE date = :date " +
+            "OR (endTime IS NOT NULL AND endTime >= :dayStartMs AND endTime <= :dayEndMs) " +
+            "OR endTime IS NULL " +
+            "ORDER BY startTime DESC"
+    )
+    fun getSessionsRelevantForDay(date: String, dayStartMs: Long, dayEndMs: Long): Flow<List<ChargeSession>>
+
     @Query("SELECT * FROM charge_sessions WHERE date = :date ORDER BY startTime DESC")
     fun getSessionsForDate(date: String): Flow<List<ChargeSession>>
 
@@ -33,6 +41,9 @@ interface ChargeSessionDao {
 
     @Query("SELECT * FROM charge_sessions WHERE endTime IS NULL ORDER BY startTime DESC LIMIT 1")
     suspend fun getActiveSession(): ChargeSession?
+
+    @Query("SELECT * FROM charge_sessions WHERE endTime IS NULL ORDER BY startTime ASC")
+    suspend fun getAllActiveSessions(): List<ChargeSession>
 
     @Query("SELECT DISTINCT date FROM charge_sessions ORDER BY date DESC")
     fun getDatesWithSessions(): Flow<List<String>>

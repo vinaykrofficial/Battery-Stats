@@ -1,14 +1,20 @@
 package com.batterytracker.data.repository
 
+import com.batterytracker.data.db.BatteryUsageDao
 import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.db.ChargeSessionDao
 import com.batterytracker.data.db.ChargeTelemetryDao
 import com.batterytracker.data.db.ChargeTelemetryPoint
+import com.batterytracker.data.db.DailyCareRecord
+import com.batterytracker.data.db.DischargeSample
+import com.batterytracker.data.db.DischargeSession
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 class ChargeRepository(
     private val dao: ChargeSessionDao,
-    private val telemetryDao: ChargeTelemetryDao? = null
+    private val telemetryDao: ChargeTelemetryDao? = null,
+    private val usageDao: BatteryUsageDao? = null
 ) {
 
     suspend fun insert(session: ChargeSession): Long = dao.insert(session)
@@ -17,6 +23,9 @@ class ChargeRepository(
 
     fun getSessionsForDate(date: String): Flow<List<ChargeSession>> =
         dao.getSessionsForDate(date)
+
+    fun getSessionsRelevantForDay(date: String, dayStartMs: Long, dayEndMs: Long): Flow<List<ChargeSession>> =
+        dao.getSessionsRelevantForDay(date, dayStartMs, dayEndMs)
 
     fun getAllSessions(): Flow<List<ChargeSession>> = dao.getAllSessions()
 
@@ -30,6 +39,8 @@ class ChargeRepository(
 
     suspend fun getActiveSession(): ChargeSession? = dao.getActiveSession()
 
+    suspend fun getAllActiveSessions(): List<ChargeSession> = dao.getAllActiveSessions()
+
     fun getDatesWithSessions(): Flow<List<String>> = dao.getDatesWithSessions()
 
     fun getCountForDate(date: String): Flow<Int> = dao.getCountForDate(date)
@@ -38,6 +49,9 @@ class ChargeRepository(
 
     suspend fun deleteAll() {
         telemetryDao?.deleteAll()
+        usageDao?.deleteAllSamples()
+        usageDao?.deleteAllDischarges()
+        usageDao?.deleteAllCareRecords()
         dao.deleteAll()
     }
 
@@ -45,14 +59,54 @@ class ChargeRepository(
         telemetryDao?.insert(point) ?: -1L
 
     fun getTelemetryForSession(sessionId: Long): Flow<List<ChargeTelemetryPoint>> =
-        telemetryDao?.getTelemetryForSession(sessionId) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+        telemetryDao?.getTelemetryForSession(sessionId) ?: flowOf(emptyList())
 
     fun getTelemetryForDate(date: String): Flow<List<ChargeTelemetryPoint>> =
-        telemetryDao?.getTelemetryForDate(date) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+        telemetryDao?.getTelemetryForDate(date) ?: flowOf(emptyList())
 
     suspend fun getLatestTelemetryForSession(sessionId: Long): ChargeTelemetryPoint? =
         telemetryDao?.getLatestPointForSession(sessionId)
 
     suspend fun getAllTelemetryOnce(): List<ChargeTelemetryPoint> =
         telemetryDao?.getAllTelemetryOnce() ?: emptyList()
+
+    // --- Discharge, Screen-On, Deep Sleep & Daily Care tracking ---
+
+    suspend fun insertDischarge(session: DischargeSession): Long =
+        usageDao?.insertDischarge(session) ?: -1L
+
+    suspend fun updateDischarge(session: DischargeSession) {
+        usageDao?.updateDischarge(session)
+    }
+
+    suspend fun getActiveDischargeSession(): DischargeSession? =
+        usageDao?.getActiveDischargeSession()
+
+    fun observeActiveDischargeSession(): Flow<DischargeSession?> =
+        usageDao?.observeActiveDischargeSession() ?: flowOf(null)
+
+    fun observeRecentDischarges(limit: Int = 40): Flow<List<DischargeSession>> =
+        usageDao?.observeRecentDischarges(limit) ?: flowOf(emptyList())
+
+    fun observeFullDischarges(limit: Int = 20): Flow<List<DischargeSession>> =
+        usageDao?.observeFullDischarges(limit) ?: flowOf(emptyList())
+
+    suspend fun insertDischargeSample(sample: DischargeSample): Long =
+        usageDao?.insertSample(sample) ?: -1L
+
+    fun observeSamplesForDischarge(sessionId: Long): Flow<List<DischargeSample>> =
+        usageDao?.observeSamplesForDischarge(sessionId) ?: flowOf(emptyList())
+
+    suspend fun getLatestSampleForDischarge(sessionId: Long): DischargeSample? =
+        usageDao?.getLatestSampleForDischarge(sessionId)
+
+    suspend fun getCareRecord(date: String): DailyCareRecord? =
+        usageDao?.getCareRecord(date)
+
+    suspend fun upsertCareRecord(record: DailyCareRecord) {
+        usageDao?.upsertCareRecord(record)
+    }
+
+    fun observeCareRecordsInRange(startDate: String, endDate: String): Flow<List<DailyCareRecord>> =
+        usageDao?.observeCareRecordsInRange(startDate, endDate) ?: flowOf(emptyList())
 }

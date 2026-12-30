@@ -1,23 +1,39 @@
 package com.batterytracker.ui.home
 
 import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
+import androidx.lifecycle.switchMap
 import androidx.lifecycle.viewModelScope
 import com.batterytracker.data.db.ChargeSession
+import com.batterytracker.data.db.DailyCareRecord
+import com.batterytracker.data.db.DischargeSession
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.utils.BatteryUtils
 import kotlinx.coroutines.launch
 
 class HomeViewModel(private val repository: ChargeRepository) : ViewModel() {
 
-    val todaySessions: LiveData<List<ChargeSession>> =
-        repository.getSessionsForDate(BatteryUtils.todayDateString()).asLiveData()
+    private val _todayDate = MutableLiveData(BatteryUtils.todayDateString())
 
-    val todayCount: LiveData<Int> =
-        repository.getCountForDate(BatteryUtils.todayDateString()).asLiveData()
+    val todaySessions: LiveData<List<ChargeSession>> = _todayDate.switchMap { today ->
+        val (dayStart, dayEnd) = BatteryUtils.dayBoundsMillis(today)
+        repository.getSessionsRelevantForDay(today, dayStart, dayEnd).asLiveData()
+    }
+
+    val allSessions: LiveData<List<ChargeSession>> = repository.getAllSessions().asLiveData()
+
+    val recentCareRecords: LiveData<List<DailyCareRecord>> =
+        repository.observeCareRecordsInRange(BatteryUtils.dateMinusDays(14), BatteryUtils.todayDateString())
+            .asLiveData()
+
+    val activeDischarge: LiveData<DischargeSession?> =
+        repository.observeActiveDischargeSession().asLiveData()
+
+    val todayCount: LiveData<Int> = todaySessions.map { it.size }
 
     val totalPercentAdded: LiveData<Int> = todaySessions.map { sessions ->
         sessions.sumOf { session ->
@@ -30,6 +46,13 @@ class HomeViewModel(private val repository: ChargeRepository) : ViewModel() {
         sessions.sumOf { session ->
             val end = session.endTime ?: System.currentTimeMillis()
             (end - session.startTime).coerceAtLeast(0L)
+        }
+    }
+
+    fun refreshToday() {
+        val current = BatteryUtils.todayDateString()
+        if (_todayDate.value != current) {
+            _todayDate.value = current
         }
     }
 

@@ -32,10 +32,12 @@ import com.batterytracker.ui.onboarding.OnboardingActivity
 import com.batterytracker.update.AppUpdateManager
 import com.batterytracker.update.UpdateCheckResult
 import com.batterytracker.update.UpdateUiController
+import com.batterytracker.utils.BatteryMonitorPrefs
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.MotionUtils
 import com.batterytracker.utils.ThemeBaseMode
 import com.batterytracker.utils.ThemeManager
+import com.batterytracker.utils.UsageAndNetworkStatsHelper
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -89,7 +91,7 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val db = ChargeDatabase.getInstance(requireContext())
-        repository = ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao())
+        repository = ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao(), db.batteryUsageDao())
 
         updateController = UpdateUiController(
             context = requireContext(),
@@ -188,17 +190,91 @@ class SettingsFragment : Fragment() {
     }
 
     private fun bindTrackingControls() {
+        val ctx = requireContext()
         suppressListeners = true
-        binding.switchAutoTrack.isChecked = ThemeManager.isAutoTrackEnabled(requireContext())
+        binding.switchAutoTrack.isChecked = ThemeManager.isAutoTrackEnabled(ctx)
+        binding.switchHideNotification.isChecked = BatteryMonitorPrefs.isHideNotification(ctx)
+        binding.switchChargeAlert.isChecked = BatteryMonitorPrefs.isChargeAlertEnabled(ctx)
+        val chargeThreshold = BatteryMonitorPrefs.getChargeAlertThreshold(ctx)
+        binding.sliderChargeAlert.value = chargeThreshold.toFloat()
+        binding.tvChargeAlertDesc.text = "Notifies you when the battery reaches ${chargeThreshold}% while charging."
+
+        binding.switchTempAlert.isChecked = BatteryMonitorPrefs.isTempAlertEnabled(ctx)
+        val tempThreshold = BatteryMonitorPrefs.getTempAlertThresholdC(ctx)
+        binding.sliderTempAlert.value = tempThreshold.toFloat()
+        binding.tvTempAlertDesc.text = "Notifies you when the battery reaches $tempThreshold °C."
+
+        binding.switchCountCallsAuto.isChecked = BatteryMonitorPrefs.isCountCallsAndAuto(ctx)
         suppressListeners = false
+
+        MotionUtils.applyTactilePress(binding.btnAllowUnrestricted)
 
         binding.switchAutoTrack.setOnCheckedChangeListener { _, isChecked ->
             if (suppressListeners) return@setOnCheckedChangeListener
-            val ctx = requireContext()
             ThemeManager.setAutoTrackEnabled(ctx, isChecked)
-            if (isChecked && BatteryUtils.isCharging(ctx)) {
-                ChargingService.start(ctx, forceNew = false)
+            if (isChecked) {
+                ChargingService.startMonitorSafely(ctx, forceNewCharge = false)
+            } else {
+                ChargingService.stopMonitor(ctx)
             }
+        }
+
+        binding.switchHideNotification.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressListeners) return@setOnCheckedChangeListener
+            BatteryMonitorPrefs.setHideNotification(ctx, isChecked)
+            ChargingService.refreshNotification(ctx)
+        }
+
+        binding.switchChargeAlert.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressListeners) return@setOnCheckedChangeListener
+            BatteryMonitorPrefs.setChargeAlertEnabled(ctx, isChecked)
+        }
+
+        binding.sliderChargeAlert.addOnChangeListener { _, value, fromUser ->
+            val pct = value.toInt()
+            binding.tvChargeAlertDesc.text = "Notifies you when the battery reaches ${pct}% while charging."
+            if (fromUser) {
+                BatteryMonitorPrefs.setChargeAlertThreshold(ctx, pct)
+            }
+        }
+
+        binding.switchTempAlert.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressListeners) return@setOnCheckedChangeListener
+            BatteryMonitorPrefs.setTempAlertEnabled(ctx, isChecked)
+        }
+
+        binding.sliderTempAlert.addOnChangeListener { _, value, fromUser ->
+            val tempC = value.toInt()
+            binding.tvTempAlertDesc.text = "Notifies you when the battery reaches $tempC °C."
+            if (fromUser) {
+                BatteryMonitorPrefs.setTempAlertThresholdC(ctx, tempC)
+            }
+        }
+
+        binding.switchCountCallsAuto.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressListeners) return@setOnCheckedChangeListener
+            BatteryMonitorPrefs.setCountCallsAndAuto(ctx, isChecked)
+        }
+
+        binding.btnAllowUnrestricted.setOnClickListener {
+            val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:${ctx.packageName}")
+            }
+            val launched = runCatching { startActivity(direct) }.isSuccess
+            if (!launched) {
+                runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            }
+        }
+
+        binding.btnOpenAppBatterySettings.setOnClickListener {
+            val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${ctx.packageName}")
+            }
+            runCatching { startActivity(details) }
+        }
+
+        binding.rowUsageAccess.setOnClickListener {
+            runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
         }
 
         binding.rowNotificationPerm.setOnClickListener {
@@ -223,17 +299,25 @@ class SettingsFragment : Fragment() {
             true
         }
         binding.tvNotificationStatus.text = if (notifGranted) {
-            "Enabled • Live charging alerts active"
+            "Enabled • Live monitor & alerts active"
         } else {
             "Disabled • Tap to enable in system settings"
         }
 
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
         val unrestricted = pm.isIgnoringBatteryOptimizations(ctx.packageName)
+        binding.llBatteryWarningBox.visibility = if (unrestricted) View.GONE else View.VISIBLE
         binding.tvBatteryOptStatus.text = if (unrestricted) {
-            "Unrestricted • Background service protected"
+            "Unrestricted • Background monitor protected"
         } else {
             "Optimized • Tap to allow unrestricted background access"
+        }
+
+        val usageGranted = UsageAndNetworkStatsHelper.hasUsageAccess(ctx)
+        binding.tvUsageAccessStatus.text = if (usageGranted) {
+            "Enabled • Exact screen-on time, Wi-Fi/Mobile & app drain active"
+        } else {
+            "Disabled • Tap to enable exact Android usage history"
         }
     }
 

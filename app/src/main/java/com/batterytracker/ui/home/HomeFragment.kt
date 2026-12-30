@@ -18,14 +18,18 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.batterytracker.R
 import com.batterytracker.data.db.ChargeDatabase
 import com.batterytracker.data.db.ChargeSession
+import com.batterytracker.data.db.DailyCareRecord
+import com.batterytracker.data.db.DischargeSession
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.databinding.FragmentHomeBinding
 import com.batterytracker.service.ChargingService
 import com.batterytracker.ui.MainActivity
+import com.batterytracker.utils.BatteryHealthEngine
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.ChargingTechDetector
 import com.batterytracker.utils.MotionUtils
 import com.batterytracker.utils.ThemeManager
+import com.batterytracker.utils.UsageAndNetworkStatsHelper
 
 class HomeFragment : Fragment() {
 
@@ -34,8 +38,12 @@ class HomeFragment : Fragment() {
 
     private val viewModel: HomeViewModel by viewModels {
         val db = ChargeDatabase.getInstance(requireContext())
-        HomeViewModelFactory(ChargeRepository(db.chargeSessionDao()))
+        HomeViewModelFactory(ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao(), db.batteryUsageDao()))
     }
+
+    private var cachedAllSessions: List<ChargeSession> = emptyList()
+    private var cachedCareRecords: List<DailyCareRecord> = emptyList()
+    private var cachedDischarge: DischargeSession? = null
 
     private lateinit var sessionAdapter: SessionAdapter
     private var displayedPercent: Int = -1
@@ -69,9 +77,13 @@ class HomeFragment : Fragment() {
 
         MotionUtils.applyTactilePress(binding.btnQuickSettings)
         MotionUtils.applyTactilePress(binding.llTodayBadge)
+        MotionUtils.applyTactilePress(binding.btnOpenHealthUsage)
 
         binding.btnQuickSettings.setOnClickListener {
             (activity as? MainActivity)?.navigateToTab(R.id.settingsFragment)
+        }
+        binding.btnOpenHealthUsage.setOnClickListener {
+            (activity as? MainActivity)?.navigateToTab(R.id.graphFragment)
         }
         binding.tvSeeAll.setOnClickListener {
             (activity as? MainActivity)?.navigateToTab(R.id.calendarFragment)
@@ -81,16 +93,20 @@ class HomeFragment : Fragment() {
         observeData()
 
         binding.swipeRefresh.setOnRefreshListener {
+            viewModel.refreshToday()
             refreshBatterySnapshot()
+            refreshHealthCard()
             binding.swipeRefresh.isRefreshing = false
         }
 
         refreshBatterySnapshot()
-        MotionUtils.staggerEnter(binding.cardBattery, binding.rvSessions)
+        refreshHealthCard()
+        MotionUtils.staggerEnter(binding.cardBattery, binding.cardHealthSnapshot, binding.rvSessions)
     }
 
     override fun onResume() {
         super.onResume()
+        viewModel.refreshToday()
         binding.animatedBatteryView.startAnimation()
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         ContextCompat.registerReceiver(
@@ -101,6 +117,7 @@ class HomeFragment : Fragment() {
         )
         batteryReceiverRegistered = true
         refreshBatterySnapshot()
+        refreshHealthCard()
     }
 
     override fun onPause() {
@@ -275,6 +292,47 @@ class HomeFragment : Fragment() {
         viewModel.totalDurationMs.observe(viewLifecycleOwner) { durationMs ->
             binding.tvTodayTotalTime.text = "${BatteryUtils.formatTotalDuration(durationMs)} on charger"
         }
+
+        viewModel.allSessions.observe(viewLifecycleOwner) { list ->
+            cachedAllSessions = list
+            refreshHealthCard()
+        }
+
+        viewModel.recentCareRecords.observe(viewLifecycleOwner) { records ->
+            cachedCareRecords = records
+            refreshHealthCard()
+        }
+
+        viewModel.activeDischarge.observe(viewLifecycleOwner) { d ->
+            cachedDischarge = d
+            refreshHealthCard()
+        }
+    }
+
+    private fun refreshHealthCard() {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        val summary = BatteryHealthEngine.buildHealthSummary(ctx, cachedAllSessions, cachedCareRecords)
+        b.tvHomeHealthValue.text = summary.healthPercent?.let { "$it%" } ?: "Calibrating"
+        b.tvHomeHealthNote.text = summary.healthSourceNote
+        b.tvHomeCycles.text = if (summary.isHardwareCycleCount) {
+            "${summary.cycleCount}"
+        } else {
+            "${summary.cycleCount} est."
+        }
+        b.tvHomeCareScore.text = summary.careScore?.let { "$it / 100" } ?: "<3 logs"
+
+        val discharge = cachedDischarge
+        val osScreenOn = if (discharge != null) {
+            UsageAndNetworkStatsHelper.queryScreenAndAppUsage(
+                ctx,
+                discharge.startTime,
+                System.currentTimeMillis(),
+                0
+            ).first
+        } else null
+        val screenOnMs = osScreenOn ?: discharge?.screenOnMs ?: 0L
+        b.tvHomeScreenOn.text = BatteryUtils.formatSpacedDuration(screenOnMs)
     }
 
     override fun onDestroyView() {

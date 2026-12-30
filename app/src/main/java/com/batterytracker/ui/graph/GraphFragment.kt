@@ -1,7 +1,9 @@
 package com.batterytracker.ui.graph
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -16,11 +18,14 @@ import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.db.ChargeTelemetryPoint
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.databinding.FragmentGraphBinding
+import com.batterytracker.databinding.ItemUsageAppRowBinding
 import com.batterytracker.ui.MainActivity
 import com.batterytracker.ui.SharedCalendarViewModel
+import com.batterytracker.utils.BatteryHealthEngine
 import com.batterytracker.utils.BatteryUtils
 import com.batterytracker.utils.MotionUtils
 import com.batterytracker.utils.ThemeManager
+import com.batterytracker.utils.UsageAndNetworkStatsHelper
 import com.github.mikephil.charting.animation.Easing
 import com.github.mikephil.charting.components.Legend
 import com.github.mikephil.charting.components.XAxis
@@ -44,8 +49,14 @@ class GraphFragment : Fragment() {
 
     private val viewModel: GraphViewModel by viewModels {
         val db = ChargeDatabase.getInstance(requireContext())
-        GraphViewModelFactory(ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao()))
+        GraphViewModelFactory(
+            ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao(), db.batteryUsageDao())
+        )
     }
+
+    private enum class SectionFilter { ALL, USAGE, CHARGING }
+    private var currentSectionFilter = SectionFilter.ALL
+    private var latestUsageState: UsageAndHealthUiState? = null
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private var currentCurvePoints: List<ChargeTelemetryPoint> = emptyList()
@@ -63,12 +74,55 @@ class GraphFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        setupSectionFilter()
         setupCurveControls()
         setupCurveChart()
         setupRangeChips()
         setupDailyChart()
         setupTimelineListener()
         observeData()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        latestUsageState?.let { renderUsageAndHealth(it) }
+    }
+
+    private fun setupSectionFilter() {
+        MotionUtils.applyTactilePress(binding.chipSectionAll)
+        MotionUtils.applyTactilePress(binding.chipSectionUsage)
+        MotionUtils.applyTactilePress(binding.chipSectionCharging)
+        MotionUtils.applyTactilePress(binding.btnUsageAccessBanner)
+
+        binding.chipSectionAll.setOnClickListener { applySectionFilter(SectionFilter.ALL) }
+        binding.chipSectionUsage.setOnClickListener { applySectionFilter(SectionFilter.USAGE) }
+        binding.chipSectionCharging.setOnClickListener { applySectionFilter(SectionFilter.CHARGING) }
+        binding.btnUsageAccessBanner.setOnClickListener {
+            runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+        }
+        applySectionFilter(currentSectionFilter)
+    }
+
+    private fun applySectionFilter(filter: SectionFilter) {
+        currentSectionFilter = filter
+        binding.llSectionUsageHealth.visibility =
+            if (filter == SectionFilter.ALL || filter == SectionFilter.USAGE) View.VISIBLE else View.GONE
+        binding.llSectionChargeGraphs.visibility =
+            if (filter == SectionFilter.ALL || filter == SectionFilter.CHARGING) View.VISIBLE else View.GONE
+
+        val ctx = requireContext()
+        val green = ThemeManager.resolveColor(ctx, R.attr.btAccentGreen)
+        val secondary = ThemeManager.resolveColor(ctx, R.attr.btTextSecondary)
+        listOf(
+            SectionFilter.ALL to binding.chipSectionAll,
+            SectionFilter.USAGE to binding.chipSectionUsage,
+            SectionFilter.CHARGING to binding.chipSectionCharging
+        ).forEach { (key, chip) ->
+            val active = key == filter
+            chip.setBackgroundResource(if (active) R.drawable.bg_chip_active else R.drawable.bg_chip_inactive)
+            chip.setTextColor(if (active) green else secondary)
+            chip.setTypeface(chip.typeface, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
     }
 
     private fun setupCurveControls() {
@@ -311,6 +365,162 @@ class GraphFragment : Fragment() {
             updateDailyBarChart(state.dailyStats, state.days)
             binding.timelineView.submitData(state.dateList, state.sessions)
         }
+
+        viewModel.usageAndHealthState.observe(viewLifecycleOwner) { usageState ->
+            latestUsageState = usageState
+            renderUsageAndHealth(usageState)
+        }
+    }
+
+    private fun renderUsageAndHealth(state: UsageAndHealthUiState) {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        val now = System.currentTimeMillis()
+        val livePct = BatteryUtils.getCurrentBatteryPercent(ctx)
+        val liveCounter = BatteryHealthEngine.readChargeCounterUah(ctx)
+        val healthSummary = BatteryHealthEngine.buildHealthSummary(ctx, state.allSessions, state.careRecords14)
+
+        b.tvAnalyticsHealthPct.text = healthSummary.healthPercent?.let { "$it%" } ?: "Calibrating"
+        b.tvAnalyticsHealthNote.text = healthSummary.healthSourceNote
+        b.tvAnalyticsCycles.text = if (healthSummary.isHardwareCycleCount) {
+            "${healthSummary.cycleCount} cycles"
+        } else {
+            "${healthSummary.cycleCount} tracked cycles"
+        }
+        b.tvAnalyticsCareScore.text = healthSummary.careScore?.let { "$it / 100" } ?: "<3 logs"
+        b.tvAnalyticsCareNote.text = healthSummary.careScoreNote
+
+        // Time at 100%
+        val todayCare = state.careRecords14.firstOrNull { it.date == BatteryUtils.todayDateString() }
+        b.tvTimeAt100Today.text = "${BatteryUtils.formatSpacedDuration(todayCare?.timeAt100Ms ?: 0L)} Today"
+        b.timeAt100Chart.submitRecords(state.careDates7, state.careRecords14)
+        val avgAt100Ms = if (state.careDates7.isNotEmpty()) {
+            state.careRecords14.filter { it.date in state.careDates7 }.sumOf { it.timeAt100Ms } / 7L
+        } else 0L
+        b.tvTimeAt100Avg.text = "7-Day Average: ${BatteryUtils.formatSpacedDuration(avgAt100Ms)} / Day"
+
+        // Since Unplug & Usage
+        val active = state.activeDischarge ?: state.recentDischarges.firstOrNull()
+        val hasAccess = UsageAndNetworkStatsHelper.hasUsageAccess(ctx)
+        b.btnUsageAccessBanner.visibility = if (hasAccess) View.GONE else View.VISIBLE
+
+        if (active == null) {
+            b.tvUsageScreenOn.text = "0 m"
+            b.tvUsageUnpluggedMeta.text = "Unplug your charger with Battery Monitor enabled to inspect drain"
+            b.dischargeCurveView.submitData(emptyList(), 0L, livePct, livePct)
+            return
+        }
+
+        val endT = active.endTime ?: now
+        val nominalMah = when {
+            healthSummary.measuredCapacityMah > 500f -> healthSummary.measuredCapacityMah
+            healthSummary.designCapacityMah > 500f -> healthSummary.designCapacityMah
+            else -> 5000f
+        }
+        val (osScreenOnMs, appList) = UsageAndNetworkStatsHelper.queryScreenAndAppUsage(
+            ctx,
+            active.startTime,
+            endT,
+            totalBatteryUsedMah = (((active.startPercent - (active.endPercent ?: livePct)).coerceAtLeast(0) / 100f) * nominalMah).toInt()
+        )
+        val summary = UsageAndNetworkStatsHelper.computeDrainSummary(
+            session = active,
+            currentPercent = livePct,
+            currentChargeUah = liveCounter,
+            nominalCapacityMah = nominalMah,
+            osScreenOnMs = osScreenOnMs,
+            nowMs = endT
+        )
+
+        b.tvUsageScreenOn.text = BatteryUtils.formatSpacedDuration(summary.screenOnMs)
+        val statusSuffix = if (active.endTime == null) "" else " → ${active.endPercent ?: livePct}%"
+        b.tvUsageUnpluggedMeta.text =
+            "Unplugged at ${active.startPercent}%$statusSuffix • ${BatteryUtils.formatTime(active.startTime)}"
+        b.dischargeCurveView.submitData(
+            samples = state.activeSamples,
+            unplugTimeMs = active.startTime,
+            unplugPercent = active.startPercent,
+            currentPercent = active.endPercent ?: livePct,
+            endTimeMs = endT
+        )
+
+        b.tvUsageScreenOff.text = BatteryUtils.formatSpacedDuration(summary.screenOffMs)
+        b.tvUsageTotalTime.text = BatteryUtils.formatSpacedDuration(summary.totalMs)
+        b.tvUsageDeepSleep.text = if (summary.screenOffMs >= 60_000L) {
+            "${summary.deepSleepPercentOfOff}% (${BatteryUtils.formatSpacedDuration(summary.deepSleepMs)})"
+        } else "0%"
+        b.tvUsageDrainOn.text = String.format(
+            Locale.getDefault(),
+            "%.1f%%/hr • %.0f mAh/hr",
+            summary.drainScreenOnPctPerHr,
+            summary.drainScreenOnMahPerHr
+        )
+        b.tvUsageDrainOff.text = String.format(
+            Locale.getDefault(),
+            "%.1f%%/hr • %.0f mAh/hr",
+            summary.drainScreenOffPctPerHr,
+            summary.drainScreenOffMahPerHr
+        )
+        b.tvUsageBatteryUsed.text = "${summary.batteryUsedPercent}% • ${summary.batteryUsedMah} mAh"
+        b.tvUsageProjectedFull.text = if (summary.projectedScreenOnPerFullChargeMs > 0L) {
+            "About ${BatteryUtils.formatSpacedDuration(summary.projectedScreenOnPerFullChargeMs)}"
+        } else "Needs >=3% drain"
+
+        // Network Usage
+        val net = UsageAndNetworkStatsHelper.queryNetworkUsageSince(ctx, active.startTime, endT)
+        val wifiTotalMs = active.wifiScreenOnMs + active.wifiScreenOffMs
+        val mobTotalMs = active.mobileScreenOnMs + active.mobileScreenOffMs
+        b.tvNetWifiMain.text = "${UsageAndNetworkStatsHelper.formatBytes(net.wifiBytes)} • ${BatteryUtils.formatSpacedDuration(wifiTotalMs)}"
+        b.tvNetWifiSub.text = "Screen On ${BatteryUtils.formatSpacedDuration(active.wifiScreenOnMs)} • Screen Off ${BatteryUtils.formatSpacedDuration(active.wifiScreenOffMs)}"
+        b.tvNetMobileMain.text = "${UsageAndNetworkStatsHelper.formatBytes(net.mobileBytes)} • ${BatteryUtils.formatSpacedDuration(mobTotalMs)}"
+        b.tvNetMobileSub.text = "Screen On ${BatteryUtils.formatSpacedDuration(active.mobileScreenOnMs)} • Screen Off ${BatteryUtils.formatSpacedDuration(active.mobileScreenOffMs)}"
+
+        // App Battery Usage (Free)
+        b.llAppDrainList.removeAllViews()
+        b.tvAppDrainEmpty.visibility = if (appList.isEmpty()) View.VISIBLE else View.GONE
+        b.tvAppDrainEmpty.text = if (hasAccess) {
+            "No foreground app activity recorded yet since unplug."
+        } else {
+            "Enable Usage Access in Settings to break down battery usage per app."
+        }
+        appList.forEach { app ->
+            val row = ItemUsageAppRowBinding.inflate(layoutInflater, b.llAppDrainList, false)
+            row.tvRowTitle.text = app.appName
+            row.tvRowSubtitle.text = "${BatteryUtils.formatSpacedDuration(app.foregroundMs)} active"
+            row.tvRowValue.text = String.format(Locale.getDefault(), "%.0f%% • %d mAh", app.sharePercent, app.estimatedMah)
+            b.llAppDrainList.addView(row.root)
+        }
+
+        // Screen-On Time From 100% (Free)
+        b.llFromFullList.removeAllViews()
+        b.tvFromFullEmpty.visibility = if (state.fullDischarges.isEmpty()) View.VISIBLE else View.GONE
+        state.fullDischarges.forEach { run ->
+            val row = ItemUsageAppRowBinding.inflate(layoutInflater, b.llFromFullList, false)
+            val runEnd = run.endTime ?: now
+            val endPct = run.endPercent ?: livePct
+            val elapsed = BatteryUtils.formatSpacedDuration(runEnd - run.startTime)
+            val son = BatteryUtils.formatSpacedDuration(run.screenOnMs)
+            row.tvRowTitle.text = if (run.endTime == null) "Now • Since ${BatteryUtils.formatTime(run.startTime)}" else "${BatteryUtils.shortDayAndDateLabel(run.date)} • ${BatteryUtils.formatTime(run.startTime)}"
+            row.tvRowSubtitle.text = "${run.startPercent}% → $endPct% • $elapsed on battery"
+            row.tvRowValue.text = son
+            b.llFromFullList.addView(row.root)
+        }
+
+        // Battery Use History
+        b.llDischargeHistoryList.removeAllViews()
+        val history = state.recentDischarges.filter { it.endTime != null || state.recentDischarges.size == 1 }
+        b.tvDischargeHistoryEmpty.visibility = if (history.isEmpty()) View.VISIBLE else View.GONE
+        history.take(12).forEach { seg ->
+            val row = ItemUsageAppRowBinding.inflate(layoutInflater, b.llDischargeHistoryList, false)
+            val endStr = seg.endTime?.let { BatteryUtils.formatTime(it) } ?: "Now"
+            val endPct = seg.endPercent ?: livePct
+            val totalStr = BatteryUtils.formatSpacedDuration((seg.endTime ?: now) - seg.startTime)
+            val sonStr = BatteryUtils.formatSpacedDuration(seg.screenOnMs)
+            row.tvRowTitle.text = "${BatteryUtils.shortDayAndDateLabel(seg.date)}, ${BatteryUtils.formatTime(seg.startTime)} → $endStr"
+            row.tvRowSubtitle.text = "Screen On $sonStr • $totalStr on battery"
+            row.tvRowValue.text = "${seg.startPercent}% → $endPct%"
+            b.llDischargeHistoryList.addView(row.root)
+        }
     }
 
     private fun renderSessionFilterChips(
@@ -441,6 +651,7 @@ class GraphFragment : Fragment() {
     override fun onDestroyView() {
         lastChipRenderKey = null
         selectedDailyBarDate = null
+        latestUsageState = null
         super.onDestroyView()
         _binding = null
     }

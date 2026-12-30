@@ -8,9 +8,15 @@ import androidx.lifecycle.asLiveData
 import androidx.lifecycle.switchMap
 import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.db.ChargeTelemetryPoint
+import com.batterytracker.data.db.DailyCareRecord
+import com.batterytracker.data.db.DischargeSample
+import com.batterytracker.data.db.DischargeSession
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.utils.BatteryUtils
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 data class GraphUiState(
@@ -25,6 +31,16 @@ data class CurveUiState(
     val sessionsForDate: List<ChargeSession>,
     val rawPoints: List<ChargeTelemetryPoint>,
     val aggregatedPoints: List<ChargeTelemetryPoint>
+)
+
+data class UsageAndHealthUiState(
+    val activeDischarge: DischargeSession?,
+    val activeSamples: List<DischargeSample>,
+    val recentDischarges: List<DischargeSession>,
+    val fullDischarges: List<DischargeSession>,
+    val careDates7: List<String>,
+    val careRecords14: List<DailyCareRecord>,
+    val allSessions: List<ChargeSession>
 )
 
 class GraphViewModel(private val repository: ChargeRepository) : ViewModel() {
@@ -49,6 +65,31 @@ class GraphViewModel(private val repository: ChargeRepository) : ViewModel() {
             )
         }.asLiveData()
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val activeDischargeSamples = repository.observeActiveDischargeSession().flatMapLatest { d ->
+        if (d == null) flowOf(emptyList()) else repository.observeSamplesForDischarge(d.id)
+    }
+
+    val usageAndHealthState: LiveData<UsageAndHealthUiState> = combine(
+        repository.observeActiveDischargeSession(),
+        activeDischargeSamples,
+        repository.observeRecentDischarges(30),
+        repository.observeFullDischarges(15),
+        repository.observeCareRecordsInRange(BatteryUtils.dateMinusDays(14), BatteryUtils.todayDateString()),
+        repository.getAllSessions()
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        UsageAndHealthUiState(
+            activeDischarge = values[0] as DischargeSession?,
+            activeSamples = values[1] as List<DischargeSample>,
+            recentDischarges = values[2] as List<DischargeSession>,
+            fullDischarges = values[3] as List<DischargeSession>,
+            careDates7 = (6 downTo 0).map { offset -> BatteryUtils.dateMinusDays(offset) },
+            careRecords14 = values[4] as List<DailyCareRecord>,
+            allSessions = values[5] as List<ChargeSession>
+        )
+    }.asLiveData()
 
     val curveState: LiveData<CurveUiState> = _curveQuery.switchMap { (date, sessionId) ->
         val sessionsFlow = repository.getSessionsForDate(date)
