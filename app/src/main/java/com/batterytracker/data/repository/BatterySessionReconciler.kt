@@ -21,11 +21,149 @@ import kotlinx.coroutines.sync.withLock
  */
 object BatterySessionReconciler {
 
+    private const val MAX_SANE_CHARGE_MS = 14L * 3_600_000L
+    private const val MAX_NEGATIVE_GAIN_MS = 2L * 3_600_000L
+    private const val STALE_TELEMETRY_GAP_MS = 90L * 60_000L
+
+    sealed class SanitizeDecision {
+        object Keep : SanitizeDecision()
+        data class Repair(val fixedEndTime: Long, val fixedEndPercent: Int) : SanitizeDecision()
+        object Delete : SanitizeDecision()
+    }
+
     private val mutex = Mutex()
 
     private fun repo(context: Context): ChargeRepository {
         val db = ChargeDatabase.getInstance(context.applicationContext)
         return ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao(), db.batteryUsageDao())
+    }
+
+    /**
+     * Pure deterministic check that detects phantom multi-day or negative-gain charging sessions
+     * caused by missed unplug broadcasts in older builds, recovering valid telemetry if present
+     * or removing impossible orphan rows cleanly.
+     */
+    fun evaluateSessionIntegrity(
+        session: ChargeSession,
+        telemetry: List<ChargeTelemetryPoint>,
+        nowMs: Long = System.currentTimeMillis()
+    ): SanitizeDecision {
+        val endT = session.endTime
+        if (endT == null) {
+            if (nowMs - session.startTime <= MAX_SANE_CHARGE_MS) return SanitizeDecision.Keep
+            val saneTelemetry = telemetry.filter {
+                it.timestamp > session.startTime &&
+                    it.timestamp <= session.startTime + MAX_SANE_CHARGE_MS &&
+                    it.batteryPercent >= session.startPercent
+            }
+            val lastGood = saneTelemetry.lastOrNull()
+            return if (lastGood != null && lastGood.batteryPercent > session.startPercent) {
+                SanitizeDecision.Repair(lastGood.timestamp, lastGood.batteryPercent)
+            } else {
+                SanitizeDecision.Delete
+            }
+        }
+
+        val durationMs = (endT - session.startTime).coerceAtLeast(0L)
+        val endPct = session.endPercent ?: session.startPercent
+        val isOverlong = durationMs > MAX_SANE_CHARGE_MS
+        val isDropOverTime = durationMs > MAX_NEGATIVE_GAIN_MS && endPct < session.startPercent
+
+        if (!isOverlong && !isDropOverTime) {
+            return SanitizeDecision.Keep
+        }
+
+        val saneTelemetry = telemetry.filter {
+            it.timestamp > session.startTime &&
+                it.timestamp <= session.startTime + MAX_SANE_CHARGE_MS &&
+                it.batteryPercent >= session.startPercent
+        }
+        val lastGood = saneTelemetry.lastOrNull()
+        if (lastGood != null &&
+            (lastGood.batteryPercent > session.startPercent || (lastGood.timestamp - session.startTime) >= 60_000L)
+        ) {
+            return SanitizeDecision.Repair(lastGood.timestamp, lastGood.batteryPercent)
+        }
+        return SanitizeDecision.Delete
+    }
+
+    suspend fun sanitizeCorruptedSessions(context: Context) = mutex.withLock {
+        val repository = repo(context)
+        val all = repository.getAllSessionsOnce()
+        val now = System.currentTimeMillis()
+        all.forEach { session ->
+            val telemetry = repository.getTelemetryListForSession(session.id)
+            when (val decision = evaluateSessionIntegrity(session, telemetry, now)) {
+                is SanitizeDecision.Keep -> Unit
+                is SanitizeDecision.Repair -> {
+                    repository.update(
+                        session.copy(
+                            endTime = decision.fixedEndTime,
+                            endPercent = decision.fixedEndPercent
+                        )
+                    )
+                }
+                is SanitizeDecision.Delete -> {
+                    repository.deleteTelemetryForSession(session.id)
+                    repository.deleteById(session.id)
+                }
+            }
+        }
+    }
+
+    private suspend fun closeOrphanChargeSafely(
+        repository: ChargeRepository,
+        stale: ChargeSession,
+        nowMs: Long,
+        fallbackPct: Int
+    ) {
+        val lastTel = repository.getLatestTelemetryForSession(stale.id)
+        if (lastTel != null && (nowMs - lastTel.timestamp) > STALE_TELEMETRY_GAP_MS) {
+            if (lastTel.timestamp > stale.startTime &&
+                (lastTel.timestamp - stale.startTime) <= MAX_SANE_CHARGE_MS &&
+                lastTel.batteryPercent >= stale.startPercent
+            ) {
+                repository.update(
+                    stale.copy(
+                        endTime = lastTel.timestamp,
+                        endPercent = lastTel.batteryPercent
+                    )
+                )
+            } else {
+                repository.deleteTelemetryForSession(stale.id)
+                repository.deleteById(stale.id)
+            }
+            return
+        }
+
+        val elapsedMs = (nowMs - stale.startTime).coerceAtLeast(0L)
+        if (elapsedMs > MAX_SANE_CHARGE_MS ||
+            (elapsedMs > MAX_NEGATIVE_GAIN_MS && fallbackPct < stale.startPercent)
+        ) {
+            if (lastTel != null &&
+                lastTel.timestamp > stale.startTime &&
+                (lastTel.timestamp - stale.startTime) <= MAX_SANE_CHARGE_MS &&
+                lastTel.batteryPercent >= stale.startPercent
+            ) {
+                repository.update(
+                    stale.copy(
+                        endTime = lastTel.timestamp,
+                        endPercent = lastTel.batteryPercent
+                    )
+                )
+            } else {
+                repository.deleteTelemetryForSession(stale.id)
+                repository.deleteById(stale.id)
+            }
+            return
+        }
+
+        repository.update(
+            stale.copy(
+                endTime = (nowMs - 1).coerceAtLeast(stale.startTime + 1L),
+                endPercent = fallbackPct
+            )
+        )
     }
 
     suspend fun ensureChargingSessionStarted(
@@ -63,16 +201,18 @@ object BatterySessionReconciler {
         val activeList = repository.getAllActiveSessions()
         if (!forceNew && activeList.isNotEmpty()) {
             val primary = activeList.last()
-            if (activeList.size > 1) {
-                activeList.dropLast(1).forEach { stale ->
-                    repository.update(stale.copy(endTime = nowMs - 1, endPercent = pct))
+            if ((nowMs - primary.startTime) <= MAX_SANE_CHARGE_MS) {
+                if (activeList.size > 1) {
+                    activeList.dropLast(1).forEach { stale ->
+                        closeOrphanChargeSafely(repository, stale, nowMs, pct)
+                    }
                 }
+                return@withLock primary
             }
-            return@withLock primary
         }
 
         activeList.forEach { stale ->
-            repository.update(stale.copy(endTime = nowMs - 1, endPercent = pct))
+            closeOrphanChargeSafely(repository, stale, nowMs, pct)
         }
 
         val newSession = ChargeSession(
@@ -119,25 +259,32 @@ object BatterySessionReconciler {
 
         val activeCharges = repository.getAllActiveSessions()
         activeCharges.forEach { active ->
-            repository.insertTelemetry(
-                ChargeTelemetryPoint(
-                    sessionId = active.id,
-                    date = active.date,
-                    timestamp = nowMs,
-                    batteryPercent = pct,
-                    currentMa = telemetry.currentMa,
-                    voltageMv = telemetry.voltageMv,
-                    powerWatts = telemetry.powerWatts,
-                    temperatureC = telemetry.temperatureC,
-                    detectedProtocol = protocol
+            val ageMs = (nowMs - active.startTime).coerceAtLeast(0L)
+            val lastTel = repository.getLatestTelemetryForSession(active.id)
+            val gapSinceTelMs = lastTel?.let { nowMs - it.timestamp } ?: ageMs
+            if (ageMs > MAX_SANE_CHARGE_MS || gapSinceTelMs > STALE_TELEMETRY_GAP_MS) {
+                closeOrphanChargeSafely(repository, active, nowMs, pct)
+            } else {
+                repository.insertTelemetry(
+                    ChargeTelemetryPoint(
+                        sessionId = active.id,
+                        date = active.date,
+                        timestamp = nowMs,
+                        batteryPercent = pct,
+                        currentMa = telemetry.currentMa,
+                        voltageMv = telemetry.voltageMv,
+                        powerWatts = telemetry.powerWatts,
+                        temperatureC = telemetry.temperatureC,
+                        detectedProtocol = protocol
+                    )
                 )
-            )
-            repository.update(
-                active.copy(
-                    endTime = nowMs,
-                    endPercent = pct
+                repository.update(
+                    active.copy(
+                        endTime = nowMs,
+                        endPercent = pct
+                    )
                 )
-            )
+            }
         }
 
         if (repository.getActiveDischargeSession() == null) {

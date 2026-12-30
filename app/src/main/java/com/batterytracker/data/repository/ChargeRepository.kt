@@ -67,6 +67,13 @@ class ChargeRepository(
     suspend fun getLatestTelemetryForSession(sessionId: Long): ChargeTelemetryPoint? =
         telemetryDao?.getLatestPointForSession(sessionId)
 
+    suspend fun getTelemetryListForSession(sessionId: Long): List<ChargeTelemetryPoint> =
+        telemetryDao?.getTelemetryListForSession(sessionId) ?: emptyList()
+
+    suspend fun deleteTelemetryForSession(sessionId: Long) {
+        telemetryDao?.deleteTelemetryForSession(sessionId)
+    }
+
     suspend fun getAllTelemetryOnce(): List<ChargeTelemetryPoint> =
         telemetryDao?.getAllTelemetryOnce() ?: emptyList()
 

@@ -95,7 +95,7 @@ object BatteryHealthEngine {
         }
 
         val healthPct = if (designMah > 0f && measuredMah > 0f) {
-            ((measuredMah / designMah) * 100f).roundToInt().coerceIn(20, 105)
+            ((measuredMah / designMah) * 100f).roundToInt().coerceIn(20, 100)
         } else {
             null
         }
