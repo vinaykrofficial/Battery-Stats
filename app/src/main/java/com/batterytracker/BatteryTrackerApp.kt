@@ -41,13 +41,28 @@ class BatteryTrackerApp : Application() {
             setShowBadge(true)
         }
         notificationManager.createNotificationChannel(alertsChannel)
+
+        val plugPopupChannel = NotificationChannel(
+            PLUG_POPUP_CHANNEL_ID,
+            "Charger Connect Dynamic Alert",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Heads-up / Dynamic Island capsule popup when a charger connects"
+            setShowBadge(false)
+            setSound(null, null)
+            enableVibration(false)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+        notificationManager.createNotificationChannel(plugPopupChannel)
     }
 
     companion object {
         const val CHANNEL_ID = "charging_channel"
         const val ALERTS_CHANNEL_ID = "battery_alerts_channel"
+        const val PLUG_POPUP_CHANNEL_ID = "charging_popup_channel"
         const val NOTIFICATION_ID = 1001
         const val ALERT_CHARGE_NOTIFICATION_ID = 1002
         const val ALERT_TEMP_NOTIFICATION_ID = 1003
+        const val PLUG_POPUP_NOTIFICATION_ID = 1004
     }
 }

@@ -162,11 +162,6 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
 
         binding.etOauthClientId.setText(CloudOAuthPkce.getConfiguredClientId(requireContext(), provider))
 
-        binding.tvToggleOauthConfig.setOnClickListener {
-            binding.llOauthConfig.visibility =
-                if (binding.llOauthConfig.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
-
         binding.btnSaveClientId.setOnClickListener {
             val entered = binding.etOauthClientId.text?.toString()?.trim().orEmpty()
             CloudOAuthPkce.saveCustomClientId(requireContext(), provider, entered)
@@ -371,7 +366,7 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
                 .setTitle("OneDrive App Setup Needed")
                 .setMessage(
                     "To sign in and save backups directly into Microsoft OneDrive without a file manager, " +
-                        "enter your Azure App Registration Client ID under 'Configure OAuth Client ID' below.\n\n" +
+                        "enter a Microsoft Azure App Registration Client ID below.\n\n" +
                         "Redirect URI: ${CloudOAuthPkce.REDIRECT_URI}\n" +
                         "Scope: Files.ReadWrite User.Read offline_access"
                 )

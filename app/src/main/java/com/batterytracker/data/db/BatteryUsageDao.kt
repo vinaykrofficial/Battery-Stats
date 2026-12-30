@@ -46,6 +46,9 @@ interface BatteryUsageDao {
     @Query("SELECT * FROM daily_care_records WHERE date >= :startDate AND date <= :endDate ORDER BY date ASC")
     fun observeCareRecordsInRange(startDate: String, endDate: String): Flow<List<DailyCareRecord>>
 
+    @Query("SELECT * FROM daily_care_records ORDER BY date DESC LIMIT :limit")
+    suspend fun getRecentCareRecords(limit: Int): List<DailyCareRecord>
+
     @Query("DELETE FROM discharge_samples")
     suspend fun deleteAllSamples()
 

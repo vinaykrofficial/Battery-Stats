@@ -29,7 +29,11 @@ class ChargingReceiver : BroadcastReceiver() {
             try {
                 if (action == Intent.ACTION_POWER_CONNECTED) {
                     BatterySessionReconciler.ensureChargingSessionStarted(appContext, forceNew = true)
-                    ChargingService.startMonitorSafely(appContext, forceNewCharge = false)
+                    ChargingService.startMonitorSafely(
+                        appContext,
+                        forceNewCharge = false,
+                        triggerPlugPopup = true
+                    )
                 } else {
                     BatterySessionReconciler.finalizeChargingAndStartDischarge(appContext)
                     ChargingService.startMonitorSafely(appContext, forceNewCharge = false)
