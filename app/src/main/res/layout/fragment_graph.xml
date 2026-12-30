@@ -27,7 +27,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:layout_marginBottom="14dp"
-            android:text="Usage, real battery health, curves &amp; timeline"
+            android:text="Discharge telemetry, cell vitals &amp; charge curves"
             android:textColor="?attr/btTextSecondary"
             android:textSize="14sp" />
 
@@ -51,7 +51,7 @@
                     android:background="@drawable/bg_chip_active"
                     android:paddingHorizontal="16dp"
                     android:paddingVertical="8dp"
-                    android:text="All"
+                    android:text="All Insights"
                     android:textColor="?attr/btAccentGreen"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -64,7 +64,7 @@
                     android:background="@drawable/bg_chip_inactive"
                     android:paddingHorizontal="16dp"
                     android:paddingVertical="8dp"
-                    android:text="Usage &amp; Health"
+                    android:text="Vitals &amp; Drain"
                     android:textColor="?attr/btTextSecondary"
                     android:textSize="13sp" />
 
@@ -75,148 +75,20 @@
                     android:background="@drawable/bg_chip_inactive"
                     android:paddingHorizontal="16dp"
                     android:paddingVertical="8dp"
-                    android:text="Charge Graphs"
+                    android:text="Charge Curves"
                     android:textColor="?attr/btTextSecondary"
                     android:textSize="13sp" />
             </LinearLayout>
         </HorizontalScrollView>
 
-        <!-- SECTION 1: USAGE, DISCHARGE, HEALTH & CARE (ALL PRO FEATURES FREE) -->
+        <!-- SECTION 1: DISCHARGE TELEMETRY, CELL VITALS & APP DRAIN -->
         <LinearLayout
             android:id="@+id/ll_section_usage_health"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- Since Unplug Usage Card -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:cardBackgroundColor="?attr/btBgCard"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/btStrokeSubtle"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="20dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Since Unplug"
-                        android:textColor="?attr/btTextPrimary"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Screen On time &amp; battery drain since last unplugged"
-                        android:textColor="?attr/btTextSecondary"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/tv_usage_screen_on"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:fontFeatureSettings="tnum"
-                        android:text="0 m"
-                        android:textColor="?attr/btAccentAmber"
-                        android:textSize="34sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tv_usage_unplugged_meta"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:layout_marginBottom="10dp"
-                        android:fontFeatureSettings="tnum"
-                        android:text="Tracking starts on unplug"
-                        android:textColor="?attr/btTextSecondary"
-                        android:textSize="12sp" />
-
-                    <com.batterytracker.ui.graph.DischargeCurveView
-                        android:id="@+id/discharge_curve_view"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="10dp" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingVertical="5dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Screen Off" android:textColor="?attr/btTextSecondary" android:textSize="13sp" />
-                        <TextView android:id="@+id/tv_usage_screen_off" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0 m" android:textColor="?attr/btTextPrimary" android:textSize="13sp" android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingVertical="5dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Total Time" android:textColor="?attr/btTextSecondary" android:textSize="13sp" />
-                        <TextView android:id="@+id/tv_usage_total_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0 m" android:textColor="?attr/btTextPrimary" android:textSize="13sp" android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingVertical="5dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Deep Sleep (Screen Off)" android:textColor="?attr/btTextSecondary" android:textSize="13sp" />
-                        <TextView android:id="@+id/tv_usage_deep_sleep" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0%" android:textColor="?attr/btAccentGreen" android:textSize="13sp" android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginVertical="8dp" android:background="?attr/btStrokeSubtle" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingVertical="5dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Drain, Screen On" android:textColor="?attr/btTextSecondary" android:textSize="13sp" />
-                        <TextView android:id="@+id/tv_usage_drain_on" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0.0% / Hour" android:textColor="?attr/btTextPrimary" android:textSize="13sp" android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingVertical="5dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Drain, Screen Off" android:textColor="?attr/btTextSecondary" android:textSize="13sp" />
-                        <TextView android:id="@+id/tv_usage_drain_off" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0.0% / Hour" android:textColor="?attr/btTextPrimary" android:textSize="13sp" android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingVertical="5dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Battery Used" android:textColor="?attr/btTextSecondary" android:textSize="13sp" />
-                        <TextView android:id="@+id/tv_usage_battery_used" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0% • 0 mAh" android:textColor="?attr/btTextPrimary" android:textSize="13sp" android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingVertical="5dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Screen-On Per Full Charge" android:textColor="?attr/btTextSecondary" android:textSize="13sp" />
-                        <TextView android:id="@+id/tv_usage_projected_full" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="Calculating..." android:textColor="?attr/btAccentGreen" android:textSize="13sp" android:textStyle="bold" />
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Wi-Fi And Mobile Data Card -->
+            <!-- CARD 1: Active Discharge & Deep Sleep -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -239,51 +111,310 @@
                         android:layout_marginBottom="12dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
-                        <TextView
+
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Wi-Fi And Mobile Data • Since Unplug"
-                            android:textColor="?attr/btTextPrimary"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Discharge &amp; Deep Sleep"
+                                android:textColor="?attr/btTextPrimary"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tv_usage_unplugged_meta"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:fontFeatureSettings="tnum"
+                                android:text="Unplug charger to track active battery drain"
+                                android:textColor="?attr/btTextSecondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
                         <TextView
-                            android:id="@+id/btn_usage_access_banner"
+                            android:id="@+id/tv_usage_cycle_badge"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:background="@drawable/bg_badge"
+                            android:fontFeatureSettings="tnum"
                             android:paddingHorizontal="10dp"
-                            android:paddingVertical="4dp"
-                            android:text="Enable Access"
-                            android:textColor="?attr/btAccentAmber"
+                            android:paddingVertical="5dp"
+                            android:text="Standby"
+                            android:textColor="?attr/btAccentGreen"
                             android:textSize="11sp"
-                            android:textStyle="bold"
-                            android:visibility="gone" />
+                            android:textStyle="bold" />
                     </LinearLayout>
 
+                    <com.batterytracker.ui.graph.DischargeCurveView
+                        android:id="@+id/discharge_curve_view"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+
+                    <TextView
+                        android:id="@+id/tv_discharge_point_detail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="14dp"
+                        android:background="@drawable/bg_chip_inactive"
+                        android:fontFeatureSettings="tnum"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="7dp"
+                        android:text="Slide curve to inspect • Green bar marks Screen Active"
+                        android:textColor="?attr/btTextSecondary"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+
+                    <!-- 3-Up Telemetry Tile Grid (BatteryTracker signature cards) -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingVertical="4dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Wi-Fi" android:textColor="?attr/btTextPrimary" android:textSize="14sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tv_net_wifi_main" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0 B • 0 m" android:textColor="?attr/btTextPrimary" android:textSize="14sp" android:textStyle="bold" />
-                    </LinearLayout>
-                    <TextView android:id="@+id/tv_net_wifi_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:fontFeatureSettings="tnum" android:text="Screen On 0 m • Screen Off 0 m" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                        android:layout_marginBottom="12dp"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal">
 
+                        <!-- Screen On -->
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            app:cardBackgroundColor="?attr/btBgCardSubtle"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="?attr/btStrokeSubtle"
+                            app:strokeWidth="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="12dp">
+
+                                <View
+                                    android:layout_width="24dp"
+                                    android:layout_height="3dp"
+                                    android:layout_marginBottom="7dp"
+                                    android:background="?attr/btAccentGreen" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:letterSpacing="0.08"
+                                    android:text="SCREEN ON"
+                                    android:textColor="?attr/btTextHint"
+                                    android:textSize="9.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_usage_screen_on"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:autoSizeMaxTextSize="16sp"
+                                    android:autoSizeMinTextSize="12sp"
+                                    android:autoSizeTextType="uniform"
+                                    android:fontFeatureSettings="tnum"
+                                    android:gravity="center"
+                                    android:maxLines="1"
+                                    android:text="0 m"
+                                    android:textColor="?attr/btAccentGreen"
+                                    android:textSize="16sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_usage_drain_on"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="3dp"
+                                    android:fontFeatureSettings="tnum"
+                                    android:gravity="center"
+                                    android:text="0.0%/hr"
+                                    android:textColor="?attr/btTextSecondary"
+                                    android:textSize="10.5sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <!-- Screen Off -->
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginHorizontal="3dp"
+                            android:layout_weight="1"
+                            app:cardBackgroundColor="?attr/btBgCardSubtle"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="?attr/btStrokeSubtle"
+                            app:strokeWidth="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="12dp">
+
+                                <View
+                                    android:layout_width="24dp"
+                                    android:layout_height="3dp"
+                                    android:layout_marginBottom="7dp"
+                                    android:background="?attr/btAccentBlue" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:letterSpacing="0.08"
+                                    android:text="IDLE / OFF"
+                                    android:textColor="?attr/btTextHint"
+                                    android:textSize="9.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_usage_screen_off"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:autoSizeMaxTextSize="16sp"
+                                    android:autoSizeMinTextSize="12sp"
+                                    android:autoSizeTextType="uniform"
+                                    android:fontFeatureSettings="tnum"
+                                    android:gravity="center"
+                                    android:maxLines="1"
+                                    android:text="0 m"
+                                    android:textColor="?attr/btAccentBlue"
+                                    android:textSize="16sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_usage_drain_off"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="3dp"
+                                    android:fontFeatureSettings="tnum"
+                                    android:gravity="center"
+                                    android:text="0.0%/hr"
+                                    android:textColor="?attr/btTextSecondary"
+                                    android:textSize="10.5sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <!-- Deep Sleep -->
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            app:cardBackgroundColor="?attr/btBgCardSubtle"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="?attr/btStrokeSubtle"
+                            app:strokeWidth="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="12dp">
+
+                                <View
+                                    android:layout_width="24dp"
+                                    android:layout_height="3dp"
+                                    android:layout_marginBottom="7dp"
+                                    android:background="?attr/btAccentAmber" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:letterSpacing="0.08"
+                                    android:text="DEEP SLEEP"
+                                    android:textColor="?attr/btTextHint"
+                                    android:textSize="9.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_usage_deep_sleep"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:autoSizeMaxTextSize="16sp"
+                                    android:autoSizeMinTextSize="12sp"
+                                    android:autoSizeTextType="uniform"
+                                    android:fontFeatureSettings="tnum"
+                                    android:gravity="center"
+                                    android:maxLines="1"
+                                    android:text="0%"
+                                    android:textColor="?attr/btAccentAmber"
+                                    android:textSize="16sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_usage_deep_sleep_sub"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="3dp"
+                                    android:fontFeatureSettings="tnum"
+                                    android:gravity="center"
+                                    android:text="0 m doze"
+                                    android:textColor="?attr/btTextSecondary"
+                                    android:textSize="10.5sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </LinearLayout>
+
+                    <!-- Compact Cycle Footer Strip -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:background="@drawable/bg_tech_item_inactive"
                         android:orientation="horizontal"
-                        android:paddingVertical="4dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Mobile Data" android:textColor="?attr/btTextPrimary" android:textSize="14sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tv_net_mobile_main" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0 B • 0 m" android:textColor="?attr/btTextPrimary" android:textSize="14sp" android:textStyle="bold" />
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="10dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.06" android:text="ELAPSED" android:textColor="?attr/btTextHint" android:textSize="9.5sp" />
+                            <TextView android:id="@+id/tv_usage_total_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFeatureSettings="tnum" android:text="0 m" android:textColor="?attr/btTextPrimary" android:textSize="13sp" android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.06" android:text="ENERGY USED" android:textColor="?attr/btTextHint" android:textSize="9.5sp" />
+                            <TextView android:id="@+id/tv_usage_battery_used" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFeatureSettings="tnum" android:text="0% • 0 mAh" android:textColor="?attr/btTextPrimary" android:textSize="13sp" android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="end"
+                            android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.06" android:text="EST. FULL SOT" android:textColor="?attr/btTextHint" android:textSize="9.5sp" />
+                            <TextView android:id="@+id/tv_usage_projected_full" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFeatureSettings="tnum" android:text="Pending" android:textColor="?attr/btAccentGreen" android:textSize="13sp" android:textStyle="bold" />
+                        </LinearLayout>
                     </LinearLayout>
-                    <TextView android:id="@+id/tv_net_mobile_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="Screen On 0 m • Screen Off 0 m" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Real Battery Health, Care Score & Time at 100% Card -->
+            <!-- CARD 2: Cell Health, Care Index & Overcharge Dwell -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -300,30 +431,16 @@
                     android:orientation="vertical"
                     android:padding="20dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Real Battery Health &amp; Care"
-                        android:textColor="?attr/btTextPrimary"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="12dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
-                        <TextView
-                            android:id="@+id/tv_analytics_health_pct"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFeatureSettings="tnum"
-                            android:text="Measuring..."
-                            android:textColor="?attr/btAccentGreen"
-                            android:textSize="26sp"
-                            android:textStyle="bold" />
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Cell Health &amp; Care" android:textColor="?attr/btTextPrimary" android:textSize="16sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Capacity retention &amp; charging longevity score" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                        </LinearLayout>
                         <TextView
                             android:id="@+id/tv_analytics_cycles"
                             android:layout_width="wrap_content"
@@ -333,49 +450,79 @@
                             android:paddingHorizontal="10dp"
                             android:paddingVertical="5dp"
                             android:text="0 cycles"
-                            android:textColor="?attr/btTextPrimary"
+                            android:textColor="?attr/btAccentGreen"
                             android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/tv_analytics_health_note"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:fontFeatureSettings="tnum"
-                        android:text="Charge counter vs design capacity"
-                        android:textColor="?attr/btTextSecondary"
-                        android:textSize="12sp" />
-
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginVertical="12dp" android:background="?attr/btStrokeSubtle" />
-
+                    <!-- Split 2-Up Vitals Cards -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
+                        android:baselineAligned="false"
                         android:orientation="horizontal">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Battery Care Score" android:textColor="?attr/btTextPrimary" android:textSize="14sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tv_analytics_care_score" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="—" android:textColor="?attr/btAccentGreen" android:textSize="16sp" android:textStyle="bold" />
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginEnd="5dp"
+                            android:layout_weight="1"
+                            app:cardBackgroundColor="?attr/btBgCardSubtle"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="?attr/btStrokeSubtle"
+                            app:strokeWidth="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:orientation="vertical"
+                                android:padding="14dp">
+
+                                <View android:layout_width="24dp" android:layout_height="3dp" android:layout_marginBottom="7dp" android:background="?attr/btAccentGreen" />
+                                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="EST. CAPACITY" android:textColor="?attr/btTextHint" android:textSize="9.5sp" android:textStyle="bold" />
+                                <TextView android:id="@+id/tv_analytics_health_pct" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:fontFeatureSettings="tnum" android:text="Calibrating" android:textColor="?attr/btAccentGreen" android:textSize="22sp" android:textStyle="bold" />
+                                <TextView android:id="@+id/tv_analytics_health_note" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:fontFeatureSettings="tnum" android:text="Charge past 95% to calibrate" android:textColor="?attr/btTextSecondary" android:textSize="11sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="5dp"
+                            android:layout_weight="1"
+                            app:cardBackgroundColor="?attr/btBgCardSubtle"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="?attr/btStrokeSubtle"
+                            app:strokeWidth="1dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:orientation="vertical"
+                                android:padding="14dp">
+
+                                <View android:layout_width="24dp" android:layout_height="3dp" android:layout_marginBottom="7dp" android:background="?attr/btAccentBlue" />
+                                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="CARE INDEX" android:textColor="?attr/btTextHint" android:textSize="9.5sp" android:textStyle="bold" />
+                                <TextView android:id="@+id/tv_analytics_care_score" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:fontFeatureSettings="tnum" android:text="—" android:textColor="?attr/btAccentBlue" android:textSize="22sp" android:textStyle="bold" />
+                                <TextView android:id="@+id/tv_analytics_care_note" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Evaluated from thermal &amp; trickle habits" android:textColor="?attr/btTextSecondary" android:textSize="11sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
                     </LinearLayout>
-                    <TextView
-                        android:id="@+id/tv_analytics_care_note"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Rates charging habits across recent charges"
-                        android:textColor="?attr/btTextSecondary"
-                        android:textSize="12sp" />
 
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginVertical="12dp" android:background="?attr/btStrokeSubtle" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginVertical="14dp" android:background="?attr/btStrokeSubtle" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Time At 100%" android:textColor="?attr/btTextPrimary" android:textSize="14sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tv_time_at_100_today" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:text="0 m Today" android:textColor="?attr/btAccentAmber" android:textSize="13sp" android:textStyle="bold" />
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Full-Charge Dwell (100%)" android:textColor="?attr/btTextPrimary" android:textSize="14sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Time plugged in after hitting 100%" android:textColor="?attr/btTextSecondary" android:textSize="11.5sp" />
+                        </LinearLayout>
+                        <TextView android:id="@+id/tv_time_at_100_today" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_badge" android:fontFeatureSettings="tnum" android:paddingHorizontal="9dp" android:paddingVertical="4dp" android:text="0 m today" android:textColor="?attr/btAccentAmber" android:textSize="11.5sp" android:textStyle="bold" />
                     </LinearLayout>
 
                     <com.batterytracker.ui.graph.TimeAt100ChartView
@@ -388,15 +535,20 @@
                         android:id="@+id/tv_time_at_100_avg"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_chip_inactive"
                         android:fontFeatureSettings="tnum"
-                        android:text="7-Day Average: 0 m / Day"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="7dp"
+                        android:text="7-day avg: 0 m/day • Tap any bar to inspect"
                         android:textColor="?attr/btTextSecondary"
-                        android:textSize="12sp" />
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- App Battery Usage (Free) -->
+            <!-- CARD 3: Radio Traffic & Foreground App Drain -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -412,14 +564,93 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:padding="20dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="App Usage Since Unplug" android:textColor="?attr/btTextPrimary" android:textSize="16sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_marginBottom="8dp" android:text="Foreground screen time &amp; estimated mAh per app" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Connectivity &amp; App Drain" android:textColor="?attr/btTextPrimary" android:textSize="16sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Active radio data &amp; top foreground apps" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                        </LinearLayout>
+                        <TextView
+                            android:id="@+id/btn_usage_access_banner"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_badge"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="5dp"
+                            android:text="Grant Access"
+                            android:textColor="?attr/btAccentAmber"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
+                    <!-- 2-Up Radio Tiles -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginEnd="5dp"
+                            android:layout_weight="1"
+                            app:cardBackgroundColor="?attr/btBgCardSubtle"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="?attr/btStrokeSubtle"
+                            app:strokeWidth="1dp">
+                            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
+                                <View android:layout_width="22dp" android:layout_height="3dp" android:layout_marginBottom="6dp" android:background="?attr/btAccentGreen" />
+                                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="WI-FI" android:textColor="?attr/btTextHint" android:textSize="9.5sp" android:textStyle="bold" />
+                                <TextView android:id="@+id/tv_net_wifi_main" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:fontFeatureSettings="tnum" android:text="0 B • 0 m" android:textColor="?attr/btTextPrimary" android:textSize="14sp" android:textStyle="bold" />
+                                <TextView android:id="@+id/tv_net_wifi_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFeatureSettings="tnum" android:text="On 0 m • Off 0 m" android:textColor="?attr/btTextSecondary" android:textSize="11sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="5dp"
+                            android:layout_weight="1"
+                            app:cardBackgroundColor="?attr/btBgCardSubtle"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="?attr/btStrokeSubtle"
+                            app:strokeWidth="1dp">
+                            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
+                                <View android:layout_width="22dp" android:layout_height="3dp" android:layout_marginBottom="6dp" android:background="?attr/btAccentBlue" />
+                                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="CELLULAR" android:textColor="?attr/btTextHint" android:textSize="9.5sp" android:textStyle="bold" />
+                                <TextView android:id="@+id/tv_net_mobile_main" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:fontFeatureSettings="tnum" android:text="0 B • 0 m" android:textColor="?attr/btTextPrimary" android:textSize="14sp" android:textStyle="bold" />
+                                <TextView android:id="@+id/tv_net_mobile_sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFeatureSettings="tnum" android:text="On 0 m • Off 0 m" android:textColor="?attr/btTextSecondary" android:textSize="11sp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+                    </LinearLayout>
+
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginVertical="14dp" android:background="?attr/btStrokeSubtle" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:letterSpacing="0.08"
+                        android:text="TOP FOREGROUND DRAIN"
+                        android:textColor="?attr/btTextHint"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
                     <LinearLayout android:id="@+id/ll_app_drain_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
-                    <TextView android:id="@+id/tv_app_drain_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="8dp" android:text="Enable Usage Access in Settings to break down battery usage per app." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/tv_app_drain_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="6dp" android:text="Grant Usage Access in Settings to view app drain share." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Screen-On Time From 100% (Free) -->
+            <!-- CARD 4: Discharge Runs & Endurance Log (Unified Tabbed Card) -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -435,33 +666,46 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:padding="20dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Screen-On Time From 100%" android:textColor="?attr/btTextPrimary" android:textSize="16sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_marginBottom="8dp" android:text="Full-charge endurance runs (all runs unlocked)" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
-                    <LinearLayout android:id="@+id/ll_from_full_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
-                    <TextView android:id="@+id/tv_from_full_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="8dp" android:text="Unplug at 98–100% to record full endurance runs." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <!-- Battery Use History -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:cardBackgroundColor="?attr/btBgCard"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/btStrokeSubtle"
-                app:strokeWidth="1dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Discharge &amp; Endurance Log" android:textColor="?attr/btTextPrimary" android:textSize="16sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_marginBottom="12dp" android:text="Screen-on endurance across recent unplug cycles" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="20dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Battery Use History" android:textColor="?attr/btTextPrimary" android:textSize="16sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_marginBottom="8dp" android:text="Battery drain &amp; screen-on time each time unplugged" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/chip_runs_all"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_chip_active"
+                            android:paddingHorizontal="14dp"
+                            android:paddingVertical="6dp"
+                            android:text="Recent Unplugs"
+                            android:textColor="?attr/btAccentGreen"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/chip_runs_full"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_chip_inactive"
+                            android:paddingHorizontal="14dp"
+                            android:paddingVertical="6dp"
+                            android:text="100% Endurance"
+                            android:textColor="?attr/btTextSecondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
                     <LinearLayout android:id="@+id/ll_discharge_history_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
-                    <TextView android:id="@+id/tv_discharge_history_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="8dp" android:text="Discharge history will appear here once unplugged." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/tv_discharge_history_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="6dp" android:text="Discharge sessions will log here after unplugging." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+
+                    <LinearLayout android:id="@+id/ll_from_full_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+                    <TextView android:id="@+id/tv_from_full_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="6dp" android:text="Unplug near 98–100% to benchmark full-charge screen time." android:textColor="?attr/btTextSecondary" android:textSize="12sp" android:visibility="gone" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>

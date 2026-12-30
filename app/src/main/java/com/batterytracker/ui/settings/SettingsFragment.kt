@@ -197,17 +197,20 @@ class SettingsFragment : Fragment() {
         binding.switchChargeAlert.isChecked = BatteryMonitorPrefs.isChargeAlertEnabled(ctx)
         val chargeThreshold = BatteryMonitorPrefs.getChargeAlertThreshold(ctx)
         binding.sliderChargeAlert.value = chargeThreshold.toFloat()
-        binding.tvChargeAlertDesc.text = "Notifies you when the battery reaches ${chargeThreshold}% while charging."
+        binding.tvChargeAlertBadge.text = "${chargeThreshold}%"
+        binding.tvChargeAlertDesc.text = "Ping when charging crosses ${chargeThreshold}% to reduce high-voltage wear."
 
         binding.switchTempAlert.isChecked = BatteryMonitorPrefs.isTempAlertEnabled(ctx)
         val tempThreshold = BatteryMonitorPrefs.getTempAlertThresholdC(ctx)
         binding.sliderTempAlert.value = tempThreshold.toFloat()
-        binding.tvTempAlertDesc.text = "Notifies you when the battery reaches $tempThreshold °C."
+        binding.tvTempAlertBadge.text = "$tempThreshold °C"
+        binding.tvTempAlertDesc.text = "Alert if cell temperature climbs to $tempThreshold °C."
 
         binding.switchCountCallsAuto.isChecked = BatteryMonitorPrefs.isCountCallsAndAuto(ctx)
         suppressListeners = false
 
         MotionUtils.applyTactilePress(binding.btnAllowUnrestricted)
+        MotionUtils.applyTactilePress(binding.btnOpenAppBatterySettings)
 
         binding.switchAutoTrack.setOnCheckedChangeListener { _, isChecked ->
             if (suppressListeners) return@setOnCheckedChangeListener
@@ -232,7 +235,8 @@ class SettingsFragment : Fragment() {
 
         binding.sliderChargeAlert.addOnChangeListener { _, value, fromUser ->
             val pct = value.toInt()
-            binding.tvChargeAlertDesc.text = "Notifies you when the battery reaches ${pct}% while charging."
+            binding.tvChargeAlertBadge.text = "${pct}%"
+            binding.tvChargeAlertDesc.text = "Ping when charging crosses ${pct}% to reduce high-voltage wear."
             if (fromUser) {
                 BatteryMonitorPrefs.setChargeAlertThreshold(ctx, pct)
             }
@@ -245,7 +249,8 @@ class SettingsFragment : Fragment() {
 
         binding.sliderTempAlert.addOnChangeListener { _, value, fromUser ->
             val tempC = value.toInt()
-            binding.tvTempAlertDesc.text = "Notifies you when the battery reaches $tempC °C."
+            binding.tvTempAlertBadge.text = "$tempC °C"
+            binding.tvTempAlertDesc.text = "Alert if cell temperature climbs to $tempC °C."
             if (fromUser) {
                 BatteryMonitorPrefs.setTempAlertThresholdC(ctx, tempC)
             }

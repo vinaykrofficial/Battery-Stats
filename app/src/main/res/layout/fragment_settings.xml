@@ -243,14 +243,14 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- BATTERY MONITOR & PERMISSIONS CARD -->
+        <!-- BACKGROUND TRACKING & PERMISSIONS CARD -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
             android:layout_marginBottom="10dp"
             android:letterSpacing="0.1"
-            android:text="BATTERY MONITOR &amp; ALERTS"
+            android:text="BACKGROUND TRACKING &amp; PERMISSIONS"
             android:textColor="?attr/btTextHint"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -271,7 +271,7 @@
                 android:orientation="vertical"
                 android:padding="18dp">
 
-                <!-- Battery Monitor Master Switch -->
+                <!-- Background Cycle Monitor Master Switch -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -288,7 +288,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Battery Monitor"
+                            android:text="Background Cycle Monitor"
                             android:textColor="?attr/btTextPrimary"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -297,7 +297,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Logs every charge, counts screen-on time since unplug and sends alerts, even with the app closed."
+                            android:text="Record charge curves, unplug drain, and screen-on runs reliably in the background."
                             android:textColor="?attr/btTextSecondary"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -308,7 +308,7 @@
                         android:layout_height="wrap_content" />
                 </LinearLayout>
 
-                <!-- Background Restriction Warning (visible when battery optimization is enabled) -->
+                <!-- Battery Optimization Notice (visible when battery optimization is enabled) -->
                 <LinearLayout
                     android:id="@+id/ll_battery_warning_box"
                     android:layout_width="match_parent"
@@ -321,41 +321,56 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Your phone may stop the monitor in the background, and overnight charges may be missed."
+                        android:text="Battery optimization active"
                         android:textColor="?attr/btAccentAmber"
-                        android:textSize="12sp"
+                        android:textSize="12.5sp"
                         android:textStyle="bold" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_allow_unrestricted"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginTop="10dp"
-                        android:text="Allow Unrestricted Battery Use"
-                        android:textColor="@android:color/white"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        app:backgroundTint="?attr/btAccentAmber"
-                        app:cornerRadius="12dp" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="If charges are still missed, open App Info → Battery Usage and turn on &quot;Allow background activity&quot; (OnePlus, OPPO, realme), or set it to &quot;Unrestricted&quot; (Samsung, Pixel, Xiaomi)."
+                        android:layout_marginTop="3dp"
+                        android:text="System power savers may interrupt overnight charge logging. Grant unrestricted background access for continuous telemetry."
                         android:textColor="?attr/btTextSecondary"
-                        android:textSize="11sp" />
+                        android:textSize="11.5sp" />
 
-                    <TextView
-                        android:id="@+id/btn_open_app_battery_settings"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:paddingVertical="4dp"
-                        android:text="Open Battery Settings For This App →"
-                        android:textColor="?attr/btAccentAmber"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_allow_unrestricted"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Unrestrict App"
+                            android:textColor="?attr/btAccentGreen"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="?attr/btAccentGreenContainer"
+                            app:cornerRadius="12dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_open_app_battery_settings"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="App Battery Info"
+                            android:textColor="?attr/btTextPrimary"
+                            android:textSize="12sp"
+                            app:cornerRadius="12dp"
+                            app:strokeColor="?attr/btStrokeSubtle" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <View
@@ -364,7 +379,7 @@
                     android:layout_marginVertical="14dp"
                     android:background="?attr/btStrokeSubtle" />
 
-                <!-- Hide Notification (Quiet Mode) -->
+                <!-- Minimal Status Notification -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -381,7 +396,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Hide Notification (Quiet Mode)"
+                            android:text="Compact Status Notification"
                             android:textColor="?attr/btTextPrimary"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -390,7 +405,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Turns the monitor notification into one quiet line without live updates while still logging everything."
+                            android:text="Collapse live telemetry into a minimal single-line status bar entry."
                             android:textColor="?attr/btTextSecondary"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -504,7 +519,18 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- SMART CHARGE & TEMPERATURE ALERTS CARD -->
+        <!-- SMART CHARGE & THERMAL SAFEGUARDS -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="10dp"
+            android:letterSpacing="0.1"
+            android:text="CHARGE &amp; THERMAL SAFEGUARDS"
+            android:textColor="?attr/btTextHint"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -526,9 +552,12 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" android:orientation="vertical">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Charge Alert" android:textColor="?attr/btTextPrimary" android:textSize="15sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tv_charge_alert_desc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFeatureSettings="tnum" android:text="Notifies you when the battery reaches 80% while charging." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="10dp" android:layout_weight="1" android:orientation="vertical">
+                        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Charge Target Reminder" android:textColor="?attr/btTextPrimary" android:textSize="15sp" android:textStyle="bold" />
+                            <TextView android:id="@+id/tv_charge_alert_badge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:background="@drawable/bg_badge" android:fontFeatureSettings="tnum" android:paddingHorizontal="8dp" android:paddingVertical="2dp" android:text="80%" android:textColor="?attr/btAccentGreen" android:textSize="11sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <TextView android:id="@+id/tv_charge_alert_desc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFeatureSettings="tnum" android:text="Ping when charging crosses 80% to reduce high-voltage wear." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
                     </LinearLayout>
                     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_charge_alert" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                 </LinearLayout>
@@ -542,8 +571,8 @@
                     android:value="80.0"
                     android:valueFrom="50.0"
                     android:valueTo="100.0"
-                    app:thumbColor="?attr/btAccentAmber"
-                    app:trackColorActive="?attr/btAccentAmber" />
+                    app:thumbColor="?attr/btAccentGreen"
+                    app:trackColorActive="?attr/btAccentGreen" />
 
                 <View
                     android:layout_width="match_parent"
@@ -556,9 +585,12 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" android:orientation="vertical">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Temperature Alert" android:textColor="?attr/btTextPrimary" android:textSize="15sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tv_temp_alert_desc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFeatureSettings="tnum" android:text="Notifies you when the battery reaches 42 °C." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="10dp" android:layout_weight="1" android:orientation="vertical">
+                        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Thermal Safeguard Alert" android:textColor="?attr/btTextPrimary" android:textSize="15sp" android:textStyle="bold" />
+                            <TextView android:id="@+id/tv_temp_alert_badge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:background="@drawable/bg_badge" android:fontFeatureSettings="tnum" android:paddingHorizontal="8dp" android:paddingVertical="2dp" android:text="42 °C" android:textColor="?attr/btAccentAmber" android:textSize="11sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <TextView android:id="@+id/tv_temp_alert_desc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFeatureSettings="tnum" android:text="Alert if cell temperature climbs to 42 °C." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
                     </LinearLayout>
                     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_temp_alert" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                 </LinearLayout>
@@ -577,7 +609,18 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- USAGE ACCESS & CALLS CARD -->
+        <!-- USAGE & ENDURANCE TELEMETRY -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="10dp"
+            android:letterSpacing="0.1"
+            android:text="USAGE &amp; ENDURANCE TELEMETRY"
+            android:textColor="?attr/btTextHint"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -605,8 +648,8 @@
                     android:orientation="horizontal"
                     android:paddingVertical="4dp">
                     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" android:orientation="vertical">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Usage Access" android:textColor="?attr/btTextPrimary" android:textSize="15sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tv_usage_access_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Exact screen-on time, Wi-Fi/Mobile data &amp; app battery usage" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Android Usage Access" android:textColor="?attr/btTextPrimary" android:textSize="15sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tv_usage_access_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Enables foreground app drain, network traffic, and exact Screen On stats" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
                     </LinearLayout>
                     <ImageView android:layout_width="20dp" android:layout_height="20dp" android:contentDescription="@null" android:src="@drawable/ic_chevron_right" app:tint="?attr/btTextHint" />
                 </LinearLayout>
@@ -623,8 +666,8 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
                     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="12dp" android:layout_weight="1" android:orientation="vertical">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Count Calls And Android Auto" android:textColor="?attr/btTextPrimary" android:textSize="15sp" android:textStyle="bold" />
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Off: time when screen is dark during ear calls or Android Auto is excluded from screen-on time." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Include Active Calls &amp; Auto" android:textColor="?attr/btTextPrimary" android:textSize="15sp" android:textStyle="bold" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Count screen-dark ear calls and Android Auto toward active time." android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
                     </LinearLayout>
                     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/switch_count_calls_auto" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                 </LinearLayout>

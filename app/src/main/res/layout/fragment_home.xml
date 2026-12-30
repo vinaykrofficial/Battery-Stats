@@ -402,14 +402,16 @@
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
-            <!-- Real Battery Health & Care Card (All Pro Metrics Unlocked Free) -->
+            <!-- Cell Vitals Snapshot Card -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_health_snapshot"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="20dp"
+                android:clickable="true"
+                android:focusable="true"
                 app:cardBackgroundColor="?attr/btBgCard"
-                app:cardCornerRadius="22dp"
+                app:cardCornerRadius="24dp"
                 app:cardElevation="0dp"
                 app:strokeColor="?attr/btStrokeSubtle"
                 app:strokeWidth="1dp">
@@ -436,23 +438,36 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:letterSpacing="0.08"
-                                android:text="REAL BATTERY HEALTH"
+                                android:letterSpacing="0.1"
+                                android:text="CELL VITALS"
                                 android:textColor="?attr/btTextHint"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
 
                             <TextView
-                                android:id="@+id/tv_home_health_value"
-                                android:layout_width="wrap_content"
+                                android:id="@+id/tv_home_health_note"
+                                android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:fontFeatureSettings="tnum"
-                                android:text="Measuring..."
-                                android:textColor="?attr/btTextPrimary"
-                                android:textSize="22sp"
-                                android:textStyle="bold" />
+                                android:text="Estimating capacity &amp; cycle wear..."
+                                android:textColor="?attr/btTextSecondary"
+                                android:textSize="12sp" />
                         </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tv_home_cycles"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_chip_inactive"
+                            android:fontFeatureSettings="tnum"
+                            android:paddingHorizontal="9dp"
+                            android:paddingVertical="5dp"
+                            android:text="0 cycles"
+                            android:textColor="?attr/btTextSecondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/btn_open_health_usage"
@@ -461,112 +476,181 @@
                             android:background="@drawable/bg_badge"
                             android:paddingHorizontal="10dp"
                             android:paddingVertical="5dp"
-                            android:text="Usage &amp; Care →"
+                            android:text="Insights →"
                             android:textColor="?attr/btAccentGreen"
                             android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/tv_home_health_note"
+                    <!-- Capacity retention bar -->
+                    <FrameLayout
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
-                        android:fontFeatureSettings="tnum"
-                        android:text="Checking charge counter &amp; design capacity..."
-                        android:textColor="?attr/btTextSecondary"
-                        android:textSize="12sp" />
+                        android:layout_height="6dp"
+                        android:layout_marginBottom="14dp"
+                        android:background="@drawable/bg_progress_track">
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginBottom="12dp"
-                        android:background="?attr/btStrokeSubtle" />
+                        <View
+                            android:id="@+id/v_home_health_fill"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:layout_gravity="start"
+                            android:background="@drawable/bg_progress_fill"
+                            android:scaleX="0" />
+                    </FrameLayout>
 
+                    <!-- 3-Up Metric Tiles -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:baselineAligned="false"
                         android:orientation="horizontal">
 
-                        <LinearLayout
+                        <com.google.android.material.card.MaterialCardView
                             android:layout_width="0dp"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
+                            android:layout_marginEnd="5dp"
                             android:layout_weight="1"
-                            android:orientation="vertical">
+                            app:cardBackgroundColor="?attr/btBgCardSubtle"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="?attr/btStrokeSubtle"
+                            app:strokeWidth="1dp">
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:letterSpacing="0.06"
-                                android:text="CYCLES"
-                                android:textColor="?attr/btTextHint"
-                                android:textSize="10sp" />
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="12dp">
 
-                            <TextView
-                                android:id="@+id/tv_home_cycles"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:fontFeatureSettings="tnum"
-                                android:text="0"
-                                android:textColor="?attr/btTextPrimary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
+                                <View
+                                    android:layout_width="24dp"
+                                    android:layout_height="3dp"
+                                    android:layout_marginBottom="7dp"
+                                    android:background="?attr/btAccentGreen" />
 
-                        <LinearLayout
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:letterSpacing="0.08"
+                                    android:text="HEALTH"
+                                    android:textColor="?attr/btTextHint"
+                                    android:textSize="9.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_home_health_value"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:fontFeatureSettings="tnum"
+                                    android:gravity="center"
+                                    android:maxLines="1"
+                                    android:text="Calibrating"
+                                    android:textColor="?attr/btAccentGreen"
+                                    android:textSize="15sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <com.google.android.material.card.MaterialCardView
                             android:layout_width="0dp"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
+                            android:layout_marginHorizontal="3dp"
                             android:layout_weight="1"
-                            android:gravity="center"
-                            android:orientation="vertical">
+                            app:cardBackgroundColor="?attr/btBgCardSubtle"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="?attr/btStrokeSubtle"
+                            app:strokeWidth="1dp">
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:letterSpacing="0.06"
-                                android:text="CARE SCORE"
-                                android:textColor="?attr/btTextHint"
-                                android:textSize="10sp" />
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="12dp">
 
-                            <TextView
-                                android:id="@+id/tv_home_care_score"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:fontFeatureSettings="tnum"
-                                android:text="—"
-                                android:textColor="?attr/btAccentGreen"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
+                                <View
+                                    android:layout_width="24dp"
+                                    android:layout_height="3dp"
+                                    android:layout_marginBottom="7dp"
+                                    android:background="?attr/btAccentBlue" />
 
-                        <LinearLayout
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:letterSpacing="0.08"
+                                    android:text="CARE INDEX"
+                                    android:textColor="?attr/btTextHint"
+                                    android:textSize="9.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_home_care_score"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:fontFeatureSettings="tnum"
+                                    android:gravity="center"
+                                    android:maxLines="1"
+                                    android:text="—"
+                                    android:textColor="?attr/btAccentBlue"
+                                    android:textSize="15sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
+
+                        <com.google.android.material.card.MaterialCardView
                             android:layout_width="0dp"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="5dp"
                             android:layout_weight="1"
-                            android:gravity="end"
-                            android:orientation="vertical">
+                            app:cardBackgroundColor="?attr/btBgCardSubtle"
+                            app:cardCornerRadius="16dp"
+                            app:cardElevation="0dp"
+                            app:strokeColor="?attr/btStrokeSubtle"
+                            app:strokeWidth="1dp">
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:letterSpacing="0.06"
-                                android:text="SCREEN ON"
-                                android:textColor="?attr/btTextHint"
-                                android:textSize="10sp" />
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="12dp">
 
-                            <TextView
-                                android:id="@+id/tv_home_screen_on"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:fontFeatureSettings="tnum"
-                                android:text="0 m"
-                                android:textColor="?attr/btAccentAmber"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
+                                <View
+                                    android:layout_width="24dp"
+                                    android:layout_height="3dp"
+                                    android:layout_marginBottom="7dp"
+                                    android:background="?attr/btAccentAmber" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:letterSpacing="0.08"
+                                    android:text="SCREEN ON"
+                                    android:textColor="?attr/btTextHint"
+                                    android:textSize="9.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tv_home_screen_on"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:fontFeatureSettings="tnum"
+                                    android:gravity="center"
+                                    android:maxLines="1"
+                                    android:text="0 m"
+                                    android:textColor="?attr/btAccentAmber"
+                                    android:textSize="15sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
                     </LinearLayout>
 
                 </LinearLayout>

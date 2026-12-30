@@ -77,10 +77,14 @@ class HomeFragment : Fragment() {
 
         MotionUtils.applyTactilePress(binding.btnQuickSettings)
         MotionUtils.applyTactilePress(binding.llTodayBadge)
+        MotionUtils.applyTactilePress(binding.cardHealthSnapshot)
         MotionUtils.applyTactilePress(binding.btnOpenHealthUsage)
 
         binding.btnQuickSettings.setOnClickListener {
             (activity as? MainActivity)?.navigateToTab(R.id.settingsFragment)
+        }
+        binding.cardHealthSnapshot.setOnClickListener {
+            (activity as? MainActivity)?.navigateToTab(R.id.graphFragment)
         }
         binding.btnOpenHealthUsage.setOnClickListener {
             (activity as? MainActivity)?.navigateToTab(R.id.graphFragment)
@@ -316,11 +320,19 @@ class HomeFragment : Fragment() {
         b.tvHomeHealthValue.text = summary.healthPercent?.let { "$it%" } ?: "Calibrating"
         b.tvHomeHealthNote.text = summary.healthSourceNote
         b.tvHomeCycles.text = if (summary.isHardwareCycleCount) {
-            "${summary.cycleCount}"
+            "${summary.cycleCount} cycles"
         } else {
             "${summary.cycleCount} est."
         }
-        b.tvHomeCareScore.text = summary.careScore?.let { "$it / 100" } ?: "<3 logs"
+        b.tvHomeCareScore.text = summary.careScore?.let { "$it/100" } ?: "<3 logs"
+
+        val healthScale = ((summary.healthPercent ?: 100).coerceIn(10, 100) / 100f)
+        b.vHomeHealthFill.pivotX = 0f
+        if (MotionUtils.isReducedMotionEnabled(ctx)) {
+            b.vHomeHealthFill.scaleX = healthScale
+        } else {
+            b.vHomeHealthFill.animate().scaleX(healthScale).setDuration(240L).setInterpolator(MotionUtils.EASE_OUT_QUINT).start()
+        }
 
         val discharge = cachedDischarge
         val osScreenOn = if (discharge != null) {
