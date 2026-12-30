@@ -435,7 +435,10 @@ object SyncBackupManager {
     ): Triple<Int, Int, String> {
         val sessions = repository.getAllSessionsOnce()
         val telemetry = repository.getAllTelemetryOnce()
-        val json = serializeBackupJson(sessions, telemetry, nowMs)
+        val discharges = repository.getAllDischargeSessionsOnce()
+        val samples = repository.getAllDischargeSamplesOnce()
+        val careRecords = repository.getAllCareRecordsOnce()
+        val json = serializeBackupJson(sessions, telemetry, discharges, samples, careRecords, nowMs)
         return Triple(sessions.size, telemetry.size, json)
     }
 
@@ -466,14 +469,39 @@ object SyncBackupManager {
 
         val existingTelemetryKeys = repository.getAllTelemetryOnce()
             .map { "${it.sessionId}:${it.timestamp}:${it.batteryPercent}" }
-            .toHashSet()
+            .toMutableSet()
 
         payload.telemetryPoints.forEach { t ->
             val mappedSessionId = idMap[t.sessionId] ?: t.sessionId
             val key = "$mappedSessionId:${t.timestamp}:${t.batteryPercent}"
-            if (mappedSessionId > 0L && !existingTelemetryKeys.contains(key)) {
+            if (mappedSessionId > 0L && existingTelemetryKeys.add(key)) {
                 repository.insertTelemetry(t.copy(id = 0L, sessionId = mappedSessionId))
                 importedTelemetry++
+            }
+        }
+
+        val existingDischargesByStart = repository.getAllDischargeSessionsOnce().associateBy { it.startTime }
+        val dischargeIdMap = mutableMapOf<Long, Long>()
+        payload.dischargeSessions.forEach { discharge ->
+            val targetId = existingDischargesByStart[discharge.startTime]?.id
+                ?: repository.insertDischarge(discharge.copy(id = 0L))
+            if (discharge.id > 0L) dischargeIdMap[discharge.id] = targetId
+        }
+
+        val existingSampleKeys = repository.getAllDischargeSamplesOnce()
+            .map { "${it.dischargeSessionId}:${it.timestamp}:${it.batteryPercent}:${it.isScreenOn}" }
+            .toMutableSet()
+        payload.dischargeSamples.forEach { sample ->
+            val mappedId = dischargeIdMap[sample.dischargeSessionId] ?: sample.dischargeSessionId
+            val key = "$mappedId:${sample.timestamp}:${sample.batteryPercent}:${sample.isScreenOn}"
+            if (mappedId > 0L && existingSampleKeys.add(key)) {
+                repository.insertDischargeSample(sample.copy(id = 0L, dischargeSessionId = mappedId))
+            }
+        }
+
+        payload.careRecords.forEach { record ->
+            if (repository.getCareRecord(record.date) == null) {
+                repository.upsertCareRecord(record)
             }
         }
 
