@@ -16,9 +16,8 @@ BatteryTracker (`com.batterytracker`) uses a permanent PKCS12 release keystore s
 
 ## Storage & Backup Locations (Outside Repository)
 
-- **Primary Keystore:** `C:\Users\Vinay\.android-signing\batterytracker-release.jks`
-- **Local Backup Copy:** `C:\Users\Vinay\.android-signing-backup\batterytracker-release.jks`
-- **Credentials Record:** `C:\Users\Vinay\.android-signing-backup\signing-credentials.txt`
+- **Primary and backup keystores:** Stored outside the repository in secure local locations.
+- **Credentials record:** Stored separately in a password manager or secure offline location.
 
 ### Backup Procedure
 
@@ -26,7 +25,7 @@ BatteryTracker (`com.batterytracker`) uses a permanent PKCS12 release keystore s
 2. Never place `.jks`, `.keystore`, `.p12`, or plaintext credential files inside the repository folder.
 3. Verify backup integrity at any time by comparing SHA-256 checksums:
    ```powershell
-   Get-FileHash C:\Users\Vinay\.android-signing\batterytracker-release.jks, C:\Users\Vinay\.android-signing-backup\batterytracker-release.jks -Algorithm SHA256
+   Get-FileHash <primary-keystore-path>, <backup-keystore-path> -Algorithm SHA256
    ```
 
 ## Environment Variables (Local & CI)
@@ -52,7 +51,7 @@ The production workflow `.github/workflows/main-android.yml` builds `assembleRel
 To regenerate `ANDROID_KEYSTORE_BASE64` from the backed-up keystore on Windows PowerShell:
 
 ```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Users\Vinay\.android-signing\batterytracker-release.jks"))
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("<path-to-keystore>"))
 ```
 
 ## Release Channels & Built-in Updater (`AppUpdateManager`)
