@@ -9,7 +9,7 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingHorizontal="14dp"
-    android:paddingVertical="10dp">
+    android:paddingVertical="4dp">
 
     <!-- Battery % -->
     <LinearLayout
@@ -19,24 +19,27 @@
         android:orientation="vertical">
 
         <TextView
+            android:includeFontPadding="false"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="BATTERY"
             android:textColor="#FF6B7280"
-            android:textSize="9sp"
+            android:textSize="8sp"
             android:textStyle="bold" />
 
         <TextView
+            android:includeFontPadding="false"
             android:id="@+id/tv_strip_pct"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="86%"
             android:textColor="#FF00E676"
-            android:textSize="17sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
+            android:includeFontPadding="false"
             android:id="@+id/tv_strip_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -44,7 +47,7 @@
             android:maxLines="1"
             android:text="On Battery"
             android:textColor="#FF9CA3AF"
-            android:textSize="10sp" />
+            android:textSize="8sp" />
     </LinearLayout>
 
     <!-- Power -->
@@ -55,24 +58,27 @@
         android:orientation="vertical">
 
         <TextView
+            android:includeFontPadding="false"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="POWER"
             android:textColor="#FF6B7280"
-            android:textSize="9sp"
+            android:textSize="8sp"
             android:textStyle="bold" />
 
         <TextView
+            android:includeFontPadding="false"
             android:id="@+id/tv_strip_power"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="0.0 W"
             android:textColor="#FF448AFF"
-            android:textSize="15sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
+            android:includeFontPadding="false"
             android:id="@+id/tv_strip_current"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -80,7 +86,7 @@
             android:maxLines="1"
             android:text="0 mA"
             android:textColor="#FF9CA3AF"
-            android:textSize="10sp" />
+            android:textSize="8sp" />
     </LinearLayout>
 
     <!-- Health -->
@@ -91,24 +97,33 @@
         android:orientation="vertical">
 
         <TextView
+            android:includeFontPadding="false"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="HEALTH"
             android:textColor="#FF6B7280"
-            android:textSize="9sp"
+            android:textSize="8sp"
             android:textStyle="bold" />
 
         <TextView
+            android:includeFontPadding="false"
             android:id="@+id/tv_strip_health"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="9sp"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeStepGranularity="1sp"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="—"
             android:textColor="#FFFFFFFF"
-            android:textSize="15sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
+            android:includeFontPadding="false"
             android:id="@+id/tv_strip_care"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -116,7 +131,7 @@
             android:maxLines="1"
             android:text="Care —"
             android:textColor="#FF9CA3AF"
-            android:textSize="10sp" />
+            android:textSize="8sp" />
     </LinearLayout>
 
     <!-- Screen On -->
@@ -127,24 +142,27 @@
         android:orientation="vertical">
 
         <TextView
+            android:includeFontPadding="false"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="SCREEN ON"
             android:textColor="#FF6B7280"
-            android:textSize="9sp"
+            android:textSize="8sp"
             android:textStyle="bold" />
 
         <TextView
+            android:includeFontPadding="false"
             android:id="@+id/tv_strip_screen"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="0 m"
             android:textColor="#FFFFD740"
-            android:textSize="15sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
+            android:includeFontPadding="false"
             android:id="@+id/tv_strip_temp"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -152,7 +170,7 @@
             android:maxLines="1"
             android:text="25.0 °C"
             android:textColor="#FF9CA3AF"
-            android:textSize="10sp" />
+            android:textSize="8sp" />
     </LinearLayout>
 
 </LinearLayout>

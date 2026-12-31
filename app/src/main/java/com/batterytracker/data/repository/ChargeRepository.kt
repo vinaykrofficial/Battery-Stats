@@ -1,6 +1,8 @@
 package com.batterytracker.data.repository
 
+import androidx.room.withTransaction
 import com.batterytracker.data.db.BatteryUsageDao
+import com.batterytracker.data.db.ChargeDatabase
 import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.db.ChargeSessionDao
 import com.batterytracker.data.db.ChargeTelemetryDao
@@ -14,8 +16,18 @@ import kotlinx.coroutines.flow.flowOf
 class ChargeRepository(
     private val dao: ChargeSessionDao,
     private val telemetryDao: ChargeTelemetryDao? = null,
-    private val usageDao: BatteryUsageDao? = null
+    private val usageDao: BatteryUsageDao? = null,
+    private val database: ChargeDatabase? = null
 ) {
+
+    suspend fun <T> runInTransaction(block: suspend () -> T): T {
+        val db = database
+        return if (db != null) {
+            db.withTransaction { block() }
+        } else {
+            block()
+        }
+    }
 
     suspend fun insert(session: ChargeSession): Long = dao.insert(session)
 
