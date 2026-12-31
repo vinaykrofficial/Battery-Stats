@@ -14,6 +14,8 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.security.MessageDigest
 
 /**
  * Represents a Google or Microsoft/OneDrive account signed in on this Android device.
@@ -23,13 +25,26 @@ data class DeviceCloudAccount(
     val type: String
 )
 
+enum class TokenErrorKind {
+    CANCELLED,
+    UNREGISTERED_APP,
+    PLAY_SERVICES_MISSING,
+    INSUFFICIENT_PERMISSION,
+    NETWORK_ERROR,
+    UNKNOWN
+}
+
 /**
  * Outcome of trying to acquire an OAuth Bearer token via Android's [AccountManager].
  */
 sealed class DeviceTokenResult {
     data class Success(val accessToken: String, val accountName: String) : DeviceTokenResult()
     data class NeedsConsent(val consentIntent: Intent, val account: Account) : DeviceTokenResult()
-    data class Unavailable(val reason: String, val isUnregisteredApp: Boolean = false) : DeviceTokenResult()
+    data class Unavailable(
+        val reason: String,
+        val isUnregisteredApp: Boolean = false,
+        val kind: TokenErrorKind = if (isUnregisteredApp) TokenErrorKind.UNREGISTERED_APP else TokenErrorKind.UNKNOWN
+    ) : DeviceTokenResult()
 }
 
 /**
@@ -53,6 +68,7 @@ object PhoneAccountDiscovery {
     private const val PREFS_NAME = "battery_tracker_cloud_accounts"
     private const val KEY_SELECTED_NAME_PREFIX = "selected_name_"
     private const val KEY_SELECTED_TYPE_PREFIX = "selected_type_"
+    private const val KEY_VERIFIED_EMAIL_PREFIX = "verified_email_"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -96,7 +112,7 @@ object PhoneAccountDiscovery {
      */
     fun hasProviderAuthenticator(context: Context, provider: SyncProvider): Boolean {
         val am = AccountManager.get(context)
-        val types = am.authenticatorTypes.map { it.type }
+        val types = runCatching { am.authenticatorTypes.map { it.type } }.getOrDefault(emptyList())
         return when (provider) {
             SyncProvider.GOOGLE_DRIVE -> types.any { it == TYPE_GOOGLE }
             SyncProvider.ONEDRIVE -> types.any {
@@ -117,17 +133,59 @@ object PhoneAccountDiscovery {
     }
 
     fun saveSelectedAccount(context: Context, provider: SyncProvider, account: DeviceCloudAccount) {
-        prefs(context).edit()
+        val previous = getSelectedAccount(context, provider)?.name
+        val editor = prefs(context).edit()
             .putString(KEY_SELECTED_NAME_PREFIX + provider.key, account.name)
             .putString(KEY_SELECTED_TYPE_PREFIX + provider.key, account.type)
-            .apply()
+        if (!previous.equals(account.name, ignoreCase = true)) {
+            editor.remove(KEY_VERIFIED_EMAIL_PREFIX + provider.key)
+        }
+        editor.apply()
     }
 
     fun clearSelectedAccount(context: Context, provider: SyncProvider) {
         prefs(context).edit()
             .remove(KEY_SELECTED_NAME_PREFIX + provider.key)
             .remove(KEY_SELECTED_TYPE_PREFIX + provider.key)
+            .remove(KEY_VERIFIED_EMAIL_PREFIX + provider.key)
             .apply()
+    }
+
+    fun getVerifiedEmail(context: Context, provider: SyncProvider): String? =
+        prefs(context).getString(KEY_VERIFIED_EMAIL_PREFIX + provider.key, null)?.takeIf { it.isNotBlank() }
+
+    fun markAccountVerified(context: Context, provider: SyncProvider, email: String) {
+        if (email.isBlank()) return
+        prefs(context).edit()
+            .putString(KEY_VERIFIED_EMAIL_PREFIX + provider.key, email)
+            .apply()
+    }
+
+    fun clearVerifiedAccount(context: Context, provider: SyncProvider) {
+        prefs(context).edit()
+            .remove(KEY_VERIFIED_EMAIL_PREFIX + provider.key)
+            .apply()
+    }
+
+    /**
+     * Returns the SHA-1 signing certificate fingerprint (uppercase colon-separated) of the installed APK,
+     * useful for verifying Google Cloud Android OAuth registration.
+     */
+    @Suppress("DEPRECATION")
+    fun getApkSigningSha1(context: Context): String? {
+        return runCatching {
+            val pm = context.packageManager
+            val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                val signers = info.signingInfo?.apkContentsSigners ?: info.signingInfo?.signingCertificateHistory
+                signers?.firstOrNull()?.toByteArray()
+            } else {
+                val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+                info.signatures?.firstOrNull()?.toByteArray()
+            } ?: return null
+            val digest = MessageDigest.getInstance("SHA-1").digest(certBytes)
+            digest.joinToString(":") { "%02X".format(it) }
+        }.getOrNull()
     }
 
     /**
@@ -190,6 +248,16 @@ object PhoneAccountDiscovery {
     }
 
     /**
+     * Invalidates a stale or revoked cached Google auth token in Android's [AccountManager].
+     */
+    fun invalidateGoogleDriveToken(context: Context, token: String?) {
+        if (token.isNullOrBlank()) return
+        runCatching {
+            AccountManager.get(context).invalidateAuthToken(TYPE_GOOGLE, token)
+        }
+    }
+
+    /**
      * Requests a Google Drive OAuth2 access token from the phone's signed-in Google account via
      * Android [AccountManager] (Google Play Services). Never touches the file manager.
      */
@@ -198,6 +266,13 @@ object PhoneAccountDiscovery {
         accountName: String,
         invalidateExistingToken: Boolean = false
     ): DeviceTokenResult = withContext(Dispatchers.IO) {
+        if (!hasProviderAuthenticator(context, SyncProvider.GOOGLE_DRIVE)) {
+            return@withContext DeviceTokenResult.Unavailable(
+                reason = "Google Play Services is not available or disabled on this device.",
+                kind = TokenErrorKind.PLAY_SERVICES_MISSING
+            )
+        }
+
         val am = AccountManager.get(context)
         val account = Account(accountName, TYPE_GOOGLE)
 
@@ -231,31 +306,56 @@ object PhoneAccountDiscovery {
             }
             val token = result.getString(AccountManager.KEY_AUTHTOKEN)
             if (!token.isNullOrBlank()) {
+                markAccountVerified(context, SyncProvider.GOOGLE_DRIVE, accountName)
                 return@withContext DeviceTokenResult.Success(token, accountName)
             }
             val errorMsg = result.getString(AccountManager.KEY_ERROR_MESSAGE)
                 ?: "Google authorization did not return a Drive access token."
+            val kind = classifyErrorKind(errorMsg)
             DeviceTokenResult.Unavailable(
                 reason = errorMsg,
-                isUnregisteredApp = isUnregisteredError(errorMsg)
+                isUnregisteredApp = kind == TokenErrorKind.UNREGISTERED_APP,
+                kind = kind
             )
-        } catch (e: OperationCanceledException) {
-            DeviceTokenResult.Unavailable("Google sign-in was cancelled.")
+        } catch (_: OperationCanceledException) {
+            DeviceTokenResult.Unavailable(
+                reason = "Google sign-in was cancelled.",
+                kind = TokenErrorKind.CANCELLED
+            )
         } catch (e: AuthenticatorException) {
             val msg = e.localizedMessage ?: "Google Play Services could not authorize Google Drive."
-            DeviceTokenResult.Unavailable(msg, isUnregisteredApp = isUnregisteredError(msg))
+            val kind = classifyErrorKind(msg)
+            DeviceTokenResult.Unavailable(msg, isUnregisteredApp = kind == TokenErrorKind.UNREGISTERED_APP, kind = kind)
+        } catch (e: IOException) {
+            DeviceTokenResult.Unavailable(
+                reason = "Network error while contacting Google Play Services.",
+                kind = TokenErrorKind.NETWORK_ERROR
+            )
         } catch (e: Exception) {
             val msg = e.localizedMessage ?: e.javaClass.simpleName
-            DeviceTokenResult.Unavailable(msg, isUnregisteredApp = isUnregisteredError(msg))
+            val kind = classifyErrorKind(msg)
+            DeviceTokenResult.Unavailable(msg, isUnregisteredApp = kind == TokenErrorKind.UNREGISTERED_APP, kind = kind)
         }
     }
 
-    private fun isUnregisteredError(msg: String): Boolean {
+    internal fun classifyErrorKind(msg: String): TokenErrorKind {
         val lower = msg.lowercase()
-        return lower.contains("unregistered") ||
-            lower.contains("unknown") ||
-            lower.contains("developer_error") ||
-            lower.contains("api_not_connected") ||
-            lower.contains("10:")
+        return when {
+            lower.contains("cancel") -> TokenErrorKind.CANCELLED
+            lower.contains("unregistered") ||
+                lower.contains("developer_error") ||
+                lower.contains("api_not_connected") ||
+                lower.contains("unknown application") ||
+                lower.contains("10:") -> TokenErrorKind.UNREGISTERED_APP
+            lower.contains("play services") ||
+                lower.contains("no authenticator") -> TokenErrorKind.PLAY_SERVICES_MISSING
+            lower.contains("permission") ||
+                lower.contains("denied") ||
+                lower.contains("scope") -> TokenErrorKind.INSUFFICIENT_PERMISSION
+            lower.contains("network") ||
+                lower.contains("timeout") ||
+                lower.contains("connection") -> TokenErrorKind.NETWORK_ERROR
+            else -> TokenErrorKind.UNKNOWN
+        }
     }
 }
