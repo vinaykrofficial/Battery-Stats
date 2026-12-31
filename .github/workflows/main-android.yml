@@ -243,6 +243,14 @@ jobs:
               "This is a prerelease build and is not offered by the stable in-app updater." > "$NOTES_FILE"
 
             if gh release view main-latest --repo "$REPO" >/dev/null 2>&1; then
+              HAS_OBSOLETE_DEBUG=$(gh release view main-latest --repo "$REPO" --json assets --jq '[.assets[] | select(.name == "app-debug.apk")] | length')
+              if [ -z "$HAS_OBSOLETE_DEBUG" ] || [[ ! "$HAS_OBSOLETE_DEBUG" =~ ^[0-9]+$ ]]; then
+                echo "Failed to inspect existing assets on main-latest." >&2
+                exit 1
+              fi
+              if [ "$HAS_OBSOLETE_DEBUG" -gt 0 ]; then
+                gh release delete-asset main-latest app-debug.apk --repo "$REPO" --yes
+              fi
               gh release upload main-latest "$SRC_APK" --repo "$REPO" --clobber
               gh release edit main-latest \
                 --repo "$REPO" \
