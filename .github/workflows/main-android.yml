@@ -12,6 +12,11 @@ on:
         required: false
         default: ''
         type: string
+      dry_run:
+        description: 'Validate, test, build, and verify signing without publishing any GitHub release or APK'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -32,13 +37,19 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
-          # Trim whitespace around optional manual input safely via env var (no direct interpolation)
+          # Trim whitespace around optional manual inputs safely via env vars (no direct interpolation)
           CLEAN_INPUT_TAG=$(printf '%s' "${INPUT_RELEASE_TAG:-}" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "${INPUT_DRY_RUN:-false}" = "true" ]; then
+            DRY_RUN="true"
+          else
+            DRY_RUN="false"
+          fi
 
           if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
             IS_STABLE="true"
@@ -84,6 +95,7 @@ jobs:
           echo "is_stable=$IS_STABLE" >> "$GITHUB_OUTPUT"
           echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           echo "target_commit=$TARGET_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
 
       - name: Validate app version metadata
         id: app_version
@@ -173,7 +185,7 @@ jobs:
         run: rm -f "${RUNNER_TEMP_DIR}/batterytracker-release.jks"
 
       - name: Publish release APK
-        if: success()
+        if: success() && steps.release_meta.outputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -182,9 +194,14 @@ jobs:
           TARGET_COMMIT: ${{ steps.release_meta.outputs.target_commit }}
           VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
           VERSION_NAME: ${{ steps.app_version.outputs.version_name }}
+          DRY_RUN: ${{ steps.release_meta.outputs.dry_run }}
           RUNNER_TEMP_DIR: ${{ runner.temp }}
         run: |
           set -euo pipefail
+          if [ "${DRY_RUN:-false}" = "true" ]; then
+            echo "dry_run=true; refusing to publish release." >&2
+            exit 1
+          fi
           SRC_APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$SRC_APK"
 
@@ -241,4 +258,26 @@ jobs:
                 --prerelease \
                 --latest=false
             fi
+          fi
+
+      - name: Dry-run summary
+        if: success() && steps.release_meta.outputs.dry_run == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.release_meta.outputs.release_tag }}
+          IS_STABLE: ${{ steps.release_meta.outputs.is_stable }}
+          TARGET_COMMIT: ${{ steps.release_meta.outputs.target_commit }}
+          VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.app_version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          SUMMARY=$(printf '%s\n' \
+            "=== DRY-RUN SUMMARY ===" \
+            "Mode: dry_run=true (is_stable=${IS_STABLE}, target_tag=${RELEASE_TAG})" \
+            "Commit: ${TARGET_COMMIT}" \
+            "Version: ${VERSION_NAME} (versionCode ${VERSION_CODE})" \
+            "Result: Unit tests, signed release build, and apksigner verification succeeded." \
+            "Publish skipped: No GitHub release or APK asset was created, modified, or uploaded.")
+          printf '%s\n' "$SUMMARY"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            printf '%s\n' "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
           fi
