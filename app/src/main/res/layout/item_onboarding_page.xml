@@ -5,25 +5,37 @@
     android:layout_height="match_parent"
     android:gravity="center"
     android:orientation="vertical"
-    android:paddingHorizontal="12dp">
+    android:paddingHorizontal="18dp"
+    android:paddingVertical="12dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:letterSpacing="0.16"
+        android:text="BATTERYTRACKER  /  POWER INSIGHTS"
+        android:textColor="?attr/btAccentGreen"
+        android:textSize="10sp"
+        android:textStyle="bold" />
 
     <com.batterytracker.ui.onboarding.OnboardingIllustrationView
         android:id="@+id/illustration_view"
-        android:layout_width="240dp"
-        android:layout_height="240dp"
-        android:layout_marginBottom="28dp" />
+        android:layout_width="220dp"
+        android:layout_height="220dp"
+        android:layout_marginBottom="24dp" />
 
     <TextView
         android:id="@+id/tv_onboarding_kicker"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
+        android:layout_marginBottom="12dp"
         android:background="@drawable/bg_badge"
         android:paddingHorizontal="12dp"
-        android:paddingVertical="5dp"
-        android:text="AUTOMATIC TRACKING"
+        android:paddingVertical="6dp"
+        android:text="AUTOMATIC CHARGE HISTORY"
         android:textColor="?attr/btAccentGreen"
-        android:textSize="11sp"
+        android:textSize="10sp"
+        android:letterSpacing="0.06"
         android:textStyle="bold" />
 
     <TextView
@@ -32,9 +44,11 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="12dp"
         android:gravity="center"
-        android:text="Every Recharge, Logged"
+        android:text="Every Charge, Remembered"
         android:textColor="?attr/btTextPrimary"
-        android:textSize="26sp"
+        android:textSize="27sp"
+        android:fontFamily="sans"
+        android:letterSpacing="-0.02"
         android:textStyle="bold" />
 
     <TextView
@@ -42,9 +56,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:lineSpacingExtra="4dp"
-        android:text="Automatically records start time, end time, before &amp; after %, and power source whenever you plug in."
+        android:lineSpacingExtra="5dp"
+        android:text="BatteryTracker logs each charging session and helps you understand your battery."
         android:textColor="?attr/btTextSecondary"
-        android:textSize="15sp" />
+        android:textSize="14sp" />
 
 </LinearLayout>

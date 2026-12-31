@@ -89,6 +89,15 @@ class ChargeRepository(
     suspend fun getActiveDischargeSession(): DischargeSession? =
         usageDao?.getActiveDischargeSession()
 
+    suspend fun getAllDischargeSessionsOnce(): List<DischargeSession> =
+        usageDao?.getAllDischargeSessionsOnce() ?: emptyList()
+
+    suspend fun getAllDischargeSamplesOnce(): List<DischargeSample> =
+        usageDao?.getAllDischargeSamplesOnce() ?: emptyList()
+
+    suspend fun getAllCareRecordsOnce(): List<DailyCareRecord> =
+        usageDao?.getAllCareRecordsOnce() ?: emptyList()
+
     fun observeActiveDischargeSession(): Flow<DischargeSession?> =
         usageDao?.observeActiveDischargeSession() ?: flowOf(null)
 

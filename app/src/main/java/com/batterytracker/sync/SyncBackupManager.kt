@@ -10,6 +10,9 @@ import android.os.Environment
 import android.provider.MediaStore
 import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.db.ChargeTelemetryPoint
+import com.batterytracker.data.db.DailyCareRecord
+import com.batterytracker.data.db.DischargeSample
+import com.batterytracker.data.db.DischargeSession
 import com.batterytracker.data.repository.ChargeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,7 +32,10 @@ enum class SyncProvider(val key: String, val displayName: String, val packageNam
 data class BackupPayload(
     val exportedAt: Long,
     val sessions: List<ChargeSession>,
-    val telemetryPoints: List<ChargeTelemetryPoint>
+    val telemetryPoints: List<ChargeTelemetryPoint>,
+    val dischargeSessions: List<DischargeSession> = emptyList(),
+    val dischargeSamples: List<DischargeSample> = emptyList(),
+    val careRecords: List<DailyCareRecord> = emptyList()
 )
 
 data class SyncResult(
@@ -129,7 +135,7 @@ object SyncBackupManager {
     ): String {
         val root = JSONObject().apply {
             put("app", "BatteryTracker")
-            put("schemaVersion", 1)
+            put("schemaVersion", 2)
             put("exportedAt", exportedAtMs)
         }
 
@@ -162,6 +168,65 @@ object SyncBackupManager {
             })
         }
         root.put("telemetryPoints", telemetryArray)
+        root.put("dischargeSessions", JSONArray())
+        root.put("dischargeSamples", JSONArray())
+        root.put("careRecords", JSONArray())
+        return root.toString(2)
+    }
+
+    fun serializeBackupJson(
+        sessions: List<ChargeSession>,
+        telemetry: List<ChargeTelemetryPoint>,
+        discharges: List<DischargeSession>,
+        samples: List<DischargeSample>,
+        careRecords: List<DailyCareRecord>,
+        exportedAtMs: Long = System.currentTimeMillis()
+    ): String {
+        val root = JSONObject(serializeBackupJson(sessions, telemetry, exportedAtMs))
+        val dischargeArray = JSONArray()
+        discharges.forEach { d ->
+            dischargeArray.put(JSONObject().apply {
+                put("id", d.id)
+                put("startTime", d.startTime)
+                put("endTime", d.endTime ?: JSONObject.NULL)
+                put("startPercent", d.startPercent)
+                put("endPercent", d.endPercent ?: JSONObject.NULL)
+                put("startChargeUah", d.startChargeUah)
+                put("endChargeUah", d.endChargeUah)
+                put("screenOnMs", d.screenOnMs)
+                put("screenOffMs", d.screenOffMs)
+                put("deepSleepMs", d.deepSleepMs)
+                put("wifiScreenOnMs", d.wifiScreenOnMs)
+                put("wifiScreenOffMs", d.wifiScreenOffMs)
+                put("mobileScreenOnMs", d.mobileScreenOnMs)
+                put("mobileScreenOffMs", d.mobileScreenOffMs)
+                put("fromFull", d.fromFull)
+                put("date", d.date)
+            })
+        }
+        root.put("dischargeSessions", dischargeArray)
+
+        val sampleArray = JSONArray()
+        samples.forEach { s ->
+            sampleArray.put(JSONObject().apply {
+                put("dischargeSessionId", s.dischargeSessionId)
+                put("timestamp", s.timestamp)
+                put("batteryPercent", s.batteryPercent)
+                put("isScreenOn", s.isScreenOn)
+            })
+        }
+        root.put("dischargeSamples", sampleArray)
+
+        val careArray = JSONArray()
+        careRecords.forEach { record ->
+            careArray.put(JSONObject().apply {
+                put("date", record.date)
+                put("timeAt100Ms", record.timeAt100Ms)
+                put("minPercentSeen", record.minPercentSeen)
+                put("maxTempC", record.maxTempC.toDouble())
+            })
+        }
+        root.put("careRecords", careArray)
         return root.toString(2)
     }
 
@@ -202,7 +267,56 @@ object SyncBackupManager {
             )
         }
 
-        return BackupPayload(exportedAt, sessions, telemetry)
+        val discharges = mutableListOf<DischargeSession>()
+        val dischargeArray = root.optJSONArray("dischargeSessions") ?: JSONArray()
+        for (i in 0 until dischargeArray.length()) {
+            val o = dischargeArray.getJSONObject(i)
+            discharges += DischargeSession(
+                id = o.optLong("id", 0L),
+                startTime = o.getLong("startTime"),
+                endTime = if (o.isNull("endTime")) null else o.optLong("endTime"),
+                startPercent = o.getInt("startPercent"),
+                endPercent = if (o.isNull("endPercent")) null else o.optInt("endPercent"),
+                startChargeUah = o.optLong("startChargeUah", 0L),
+                endChargeUah = o.optLong("endChargeUah", 0L),
+                screenOnMs = o.optLong("screenOnMs", 0L),
+                screenOffMs = o.optLong("screenOffMs", 0L),
+                deepSleepMs = o.optLong("deepSleepMs", 0L),
+                wifiScreenOnMs = o.optLong("wifiScreenOnMs", 0L),
+                wifiScreenOffMs = o.optLong("wifiScreenOffMs", 0L),
+                mobileScreenOnMs = o.optLong("mobileScreenOnMs", 0L),
+                mobileScreenOffMs = o.optLong("mobileScreenOffMs", 0L),
+                fromFull = o.optBoolean("fromFull", false),
+                date = o.getString("date")
+            )
+        }
+
+        val samples = mutableListOf<DischargeSample>()
+        val sampleArray = root.optJSONArray("dischargeSamples") ?: JSONArray()
+        for (i in 0 until sampleArray.length()) {
+            val o = sampleArray.getJSONObject(i)
+            samples += DischargeSample(
+                id = 0L,
+                dischargeSessionId = o.getLong("dischargeSessionId"),
+                timestamp = o.getLong("timestamp"),
+                batteryPercent = o.getInt("batteryPercent"),
+                isScreenOn = o.optBoolean("isScreenOn", false)
+            )
+        }
+
+        val careRecords = mutableListOf<DailyCareRecord>()
+        val careArray = root.optJSONArray("careRecords") ?: JSONArray()
+        for (i in 0 until careArray.length()) {
+            val o = careArray.getJSONObject(i)
+            careRecords += DailyCareRecord(
+                date = o.getString("date"),
+                timeAt100Ms = o.optLong("timeAt100Ms", 0L),
+                minPercentSeen = o.optInt("minPercentSeen", 100),
+                maxTempC = o.optDouble("maxTempC", 0.0).toFloat()
+            )
+        }
+
+        return BackupPayload(exportedAt, sessions, telemetry, discharges, samples, careRecords)
     }
 
     suspend fun syncToGoogleDrive(
@@ -330,7 +444,10 @@ object SyncBackupManager {
     ): Triple<Int, Int, String> {
         val sessions = repository.getAllSessionsOnce()
         val telemetry = repository.getAllTelemetryOnce()
-        val json = serializeBackupJson(sessions, telemetry, nowMs)
+        val discharges = repository.getAllDischargeSessionsOnce()
+        val samples = repository.getAllDischargeSamplesOnce()
+        val careRecords = repository.getAllCareRecordsOnce()
+        val json = serializeBackupJson(sessions, telemetry, discharges, samples, careRecords, nowMs)
         return Triple(sessions.size, telemetry.size, json)
     }
 
@@ -340,19 +457,18 @@ object SyncBackupManager {
     ): SyncResult = withContext(Dispatchers.IO) {
         val payload = parseBackupJson(jsonText)
         val existingSessions = repository.getAllSessionsOnce()
-        val existingByStart = existingSessions.associateBy { it.startTime }
+        val existingByStart = existingSessions.associateBy { it.startTime }.toMutableMap()
 
         val idMap = mutableMapOf<Long, Long>()
         var importedSessions = 0
         var importedTelemetry = 0
 
         payload.sessions.forEach { s ->
-            val existing = existingByStart[s.startTime]
-            val targetId = if (existing != null) {
-                existing.id
-            } else {
+            val targetId = existingByStart[s.startTime]?.id ?: run {
                 importedSessions++
-                repository.insert(s.copy(id = 0L))
+                repository.insert(s.copy(id = 0L)).also { insertedId ->
+                    existingByStart[s.startTime] = s.copy(id = insertedId)
+                }
             }
             if (s.id > 0L) {
                 idMap[s.id] = targetId
@@ -361,14 +477,41 @@ object SyncBackupManager {
 
         val existingTelemetryKeys = repository.getAllTelemetryOnce()
             .map { "${it.sessionId}:${it.timestamp}:${it.batteryPercent}" }
-            .toHashSet()
+            .toMutableSet()
 
         payload.telemetryPoints.forEach { t ->
             val mappedSessionId = idMap[t.sessionId] ?: t.sessionId
             val key = "$mappedSessionId:${t.timestamp}:${t.batteryPercent}"
-            if (mappedSessionId > 0L && !existingTelemetryKeys.contains(key)) {
+            if (mappedSessionId > 0L && existingTelemetryKeys.add(key)) {
                 repository.insertTelemetry(t.copy(id = 0L, sessionId = mappedSessionId))
                 importedTelemetry++
+            }
+        }
+
+        val existingDischargesByStart = repository.getAllDischargeSessionsOnce().associateBy { it.startTime }.toMutableMap()
+        val dischargeIdMap = mutableMapOf<Long, Long>()
+        payload.dischargeSessions.forEach { discharge ->
+            val targetId = existingDischargesByStart[discharge.startTime]?.id
+                ?: repository.insertDischarge(discharge.copy(id = 0L)).also { insertedId ->
+                    existingDischargesByStart[discharge.startTime] = discharge.copy(id = insertedId)
+                }
+            if (discharge.id > 0L) dischargeIdMap[discharge.id] = targetId
+        }
+
+        val existingSampleKeys = repository.getAllDischargeSamplesOnce()
+            .map { "${it.dischargeSessionId}:${it.timestamp}:${it.batteryPercent}:${it.isScreenOn}" }
+            .toMutableSet()
+        payload.dischargeSamples.forEach { sample ->
+            val mappedId = dischargeIdMap[sample.dischargeSessionId] ?: sample.dischargeSessionId
+            val key = "$mappedId:${sample.timestamp}:${sample.batteryPercent}:${sample.isScreenOn}"
+            if (mappedId > 0L && existingSampleKeys.add(key)) {
+                repository.insertDischargeSample(sample.copy(id = 0L, dischargeSessionId = mappedId))
+            }
+        }
+
+        payload.careRecords.forEach { record ->
+            if (repository.getCareRecord(record.date) == null) {
+                repository.upsertCareRecord(record)
             }
         }
 

@@ -31,27 +31,39 @@ class OnboardingActivity : AppCompatActivity() {
 
     private val pages = listOf(
         OnboardingPage(
-            kicker = "AUTOMATIC TRACKING",
-            title = "Every Recharge, Logged",
-            description = "Tracks start time, end time, battery % before & after, and charger type automatically in the background.",
+            kicker = "AUTOMATIC CHARGE HISTORY",
+            title = "Every Charge, Remembered",
+            description = "BatteryTracker logs each charging session with start and end time, battery level changes, duration, and charging source — so you can understand your daily charging habits.",
             pageIndex = 0
         ),
         OnboardingPage(
-            kicker = "LIVE POWER DASHBOARD",
-            title = "Current, Voltage & Fast Charge",
-            description = "Monitor live mA, Volts, Watts, and detect fast-charging protocols alongside your phone's supported standards.",
+            kicker = "LIVE CHARGING INTELLIGENCE",
+            title = "See Power in Real Time",
+            description = "Watch live current, voltage, power, and battery temperature. Identify supported fast-charging standards such as USB-PD/PPS, Quick Charge, and compatible OEM protocols.",
             pageIndex = 1
         ),
         OnboardingPage(
-            kicker = "CALENDAR & 0–100% CURVES",
-            title = "Visual Timeline & Telemetry",
-            description = "Browse daily charging logs on a monthly calendar and inspect 0–100% Current & Voltage curves for any day.",
+            kicker = "BATTERY HEALTH & CARE",
+            title = "Know Your Battery Better",
+            description = "Explore battery health, capacity and cycle insights, the Care Index, and time spent at 100% to make more informed charging decisions.",
             pageIndex = 2
         ),
         OnboardingPage(
-            kicker = "SYNC & AMOLED THEMES",
-            title = "Your Data, Synced & Styled",
-            description = "Back up logs to Google Drive, OneDrive, or phone storage and switch smoothly between Light, Dark, and AMOLED Black.",
+            kicker = "DRAIN & APP ANALYTICS",
+            title = "Understand Where Power Goes",
+            description = "Explore discharge and deep-sleep trends, screen-on and screen-off drain, app usage, network activity, and estimated 100% endurance.",
+            pageIndex = 1
+        ),
+        OnboardingPage(
+            kicker = "CALENDAR & CHARGE CURVES",
+            title = "Your Battery, Over Time",
+            description = "Review daily sessions in the monthly calendar and 24-hour timeline. Compare current and voltage curves to see how charging behaves from 0% to 100%.",
+            pageIndex = 2
+        ),
+        OnboardingPage(
+            kicker = "ALERTS, AOD & PRIVATE BACKUPS",
+            title = "Stay Informed. Stay in Control.",
+            description = "Use charge-target and temperature alerts, live status and charging displays, AMOLED themes and widgets. Export CSV or back up privately to your phone, Google Drive, or OneDrive.",
             pageIndex = 3
         )
     )

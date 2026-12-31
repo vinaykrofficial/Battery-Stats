@@ -1,0 +1,51 @@
+name: Beta Android Build
+
+on:
+  push:
+    branches: [beta]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout beta branch
+        uses: actions/checkout@v4
+        with:
+          ref: beta
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.4
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.4"
+
+      - name: Run unit tests
+        run: gradle testDebugUnitTest
+
+      - name: Build installable beta APK
+        run: gradle assembleDebug
+
+      - name: Publish beta APK as GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          NOTES="Automated beta build from branch beta. Install separately from the production app. This is a debug-signed test build."
+          if gh release view beta-latest --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload beta-latest "$APK" --repo "$REPO" --clobber
+            gh release edit beta-latest --repo "$REPO" --title "BatteryTracker Beta" --notes "$NOTES" --prerelease
+          else
+            gh release create beta-latest "$APK" --repo "$REPO" --target beta --title "BatteryTracker Beta" --notes "$NOTES" --prerelease
+          fi

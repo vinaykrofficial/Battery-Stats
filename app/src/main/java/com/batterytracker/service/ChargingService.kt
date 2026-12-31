@@ -93,7 +93,7 @@ class ChargingService : Service() {
                         accountTimeDelta(t)
                         val session = BatterySessionReconciler.ensureChargingSessionStarted(
                             applicationContext,
-                            forceNew = true
+                            forceNew = false
                         )
                         syncLocalChargeVars(session.id, session.startTime, session.startPercent, session.date, session.chargeType)
                         lastKnownChargingState = true
