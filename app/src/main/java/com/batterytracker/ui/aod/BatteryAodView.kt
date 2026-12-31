@@ -216,6 +216,24 @@ class BatteryAodView @JvmOverloads constructor(
         handler.removeCallbacks(pixelShiftRunnable)
     }
 
+    fun flashExitHint() {
+        tvExitHint.animate().cancel()
+        tvExitHint.setTextColor(Color.parseColor("#B8C4D6"))
+        tvExitHint.alpha = 1f
+        tvExitHint.animate()
+            .scaleX(1.06f)
+            .scaleY(1.06f)
+            .setDuration(140L)
+            .withEndAction {
+                tvExitHint.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(180L)
+                    .start()
+            }
+            .start()
+    }
+
     fun updateTelemetry(telemetry: LivePowerTelemetry, activeSessionStartMs: Long = 0L) {
         tvClock.text = timeFormat.format(Date())
         tvDate.text = dateFormat.format(Date())

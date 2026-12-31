@@ -28,6 +28,7 @@ object BatteryMonitorPrefs {
     private const val KEY_PLUG_DYNAMIC_ISLAND = "plug_dynamic_island"
     private const val KEY_OVERLAY_CAPSULE = "overlay_dynamic_capsule"
     private const val KEY_AOD_SOLUTION_MODE = "aod_solution_mode"
+    private const val KEY_AUTO_LAUNCH_CHARGING_AOD = "auto_launch_charging_aod"
     private const val KEY_CHARGE_ALERT_ENABLED = "charge_alert_enabled"
     private const val KEY_CHARGE_ALERT_PCT = "charge_alert_pct"
     private const val KEY_TEMP_ALERT_ENABLED = "temp_alert_enabled"
@@ -145,5 +146,15 @@ object BatteryMonitorPrefs {
 
     fun setOverlayCapsuleEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_OVERLAY_CAPSULE, enabled).apply()
+    }
+
+    fun isAutoLaunchChargingAodEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(
+            KEY_AUTO_LAUNCH_CHARGING_AOD,
+            getAodSolutionMode(context) == AodSolutionMode.CHARGING_DREAM
+        )
+
+    fun setAutoLaunchChargingAodEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_AUTO_LAUNCH_CHARGING_AOD, enabled).apply()
     }
 }

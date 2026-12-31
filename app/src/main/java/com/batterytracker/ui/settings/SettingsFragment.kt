@@ -326,6 +326,7 @@ class SettingsFragment : Fragment() {
         binding.switchPlugDynamicIsland.isChecked = BatteryMonitorPrefs.isPlugDynamicIslandEnabled(ctx)
         binding.switchOverlayCapsule.isChecked =
             BatteryMonitorPrefs.isOverlayCapsuleEnabled(ctx) && DynamicChargingOverlay.canDrawOverlays(ctx)
+        binding.switchAutoLaunchAod.isChecked = BatteryMonitorPrefs.isAutoLaunchChargingAodEnabled(ctx)
         suppressListeners = false
         refreshOverlaySwitchState()
 
@@ -373,6 +374,18 @@ class SettingsFragment : Fragment() {
             startActivity(Intent(ctx, ChargingAodActivity::class.java))
         }
 
+        binding.switchAutoLaunchAod.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressListeners) return@setOnCheckedChangeListener
+            BatteryMonitorPrefs.setAutoLaunchChargingAodEnabled(ctx, isChecked)
+            if (isChecked && !DynamicChargingOverlay.canDrawOverlays(ctx)) {
+                val overlayIntent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:${ctx.packageName}")
+                )
+                runCatching { startActivity(overlayIntent) }
+            }
+        }
+
         binding.btnOpenDreamSettings.setOnClickListener {
             val launched = runCatching {
                 startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
@@ -392,7 +405,14 @@ class SettingsFragment : Fragment() {
     }
 
     private fun selectAodMode(mode: AodSolutionMode) {
-        BatteryMonitorPrefs.setAodSolutionMode(requireContext(), mode)
+        val ctx = requireContext()
+        BatteryMonitorPrefs.setAodSolutionMode(ctx, mode)
+        if (mode == AodSolutionMode.CHARGING_DREAM && !BatteryMonitorPrefs.isAutoLaunchChargingAodEnabled(ctx)) {
+            BatteryMonitorPrefs.setAutoLaunchChargingAodEnabled(ctx, true)
+            suppressListeners = true
+            binding.switchAutoLaunchAod.isChecked = true
+            suppressListeners = false
+        }
         applyAodModeSelection(mode)
     }
 
@@ -432,6 +452,11 @@ class SettingsFragment : Fragment() {
             "Overlay permission granted • Expands top camera capsule when plugged in."
         } else {
             "Animate a sleek black Dynamic Island pill near the top camera notch (grants overlay permission)."
+        }
+        b.tvAutoLaunchAodDesc.text = if (granted) {
+            "Ready • Opens Charging AOD every time you connect a charger, even on lockscreen."
+        } else {
+            "Open Charging AOD on every plug-in (grant Display Over Other Apps for reliable lockscreen launch)."
         }
     }
 

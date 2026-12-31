@@ -64,5 +64,6 @@ class BatteryTrackerApp : Application() {
         const val ALERT_CHARGE_NOTIFICATION_ID = 1002
         const val ALERT_TEMP_NOTIFICATION_ID = 1003
         const val PLUG_POPUP_NOTIFICATION_ID = 1004
+        const val AOD_LAUNCH_NOTIFICATION_ID = 1005
     }
 }
