@@ -73,10 +73,11 @@ jobs:
               exit 1
             fi
 
-            if ! git fetch --no-tags origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+            if ! git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
               echo "Git tag '$RELEASE_TAG' does not exist on origin. Create and push the tag before publishing a stable release." >&2
               exit 1
             fi
+            git fetch --no-tags --force origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}" >/dev/null 2>&1
 
             TARGET_COMMIT=$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")
             if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
