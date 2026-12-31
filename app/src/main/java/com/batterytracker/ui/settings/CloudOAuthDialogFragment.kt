@@ -67,6 +67,13 @@ class CloudOAuthDialogFragment : DialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        // Google blocks embedded WebViews (disallowed_useragent); Google auth must use Play Services or external browser PKCE.
+        if (provider == SyncProvider.GOOGLE_DRIVE) {
+            deliverResult(error = "Embedded WebView is not supported for Google sign-in.")
+            dismissAllowingStateLoss()
+            return
+        }
+
         binding.tvOauthHeader.text = when (provider) {
             SyncProvider.ONEDRIVE -> "Sign in / Create Microsoft Account"
             SyncProvider.GOOGLE_DRIVE -> "Sign in to Google Drive"

@@ -27,10 +27,12 @@ import com.batterytracker.databinding.FragmentSettingsBinding
 import com.batterytracker.service.ChargingService
 import com.batterytracker.service.DynamicChargingOverlay
 import com.batterytracker.sync.CloudOAuthPkce
+import com.batterytracker.sync.CloudUnauthorizedException
 import com.batterytracker.sync.DeviceTokenResult
 import com.batterytracker.sync.PhoneAccountDiscovery
 import com.batterytracker.sync.SyncBackupManager
 import com.batterytracker.sync.SyncProvider
+import com.batterytracker.sync.TokenRefreshResult
 import com.batterytracker.ui.aod.ChargingAodActivity
 import com.batterytracker.ui.onboarding.OnboardingActivity
 import com.batterytracker.update.AppUpdateManager
@@ -98,7 +100,7 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val db = ChargeDatabase.getInstance(requireContext())
-        repository = ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao(), db.batteryUsageDao())
+        repository = ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao(), db.batteryUsageDao(), db)
 
         updateController = UpdateUiController(
             context = requireContext(),
@@ -549,23 +551,31 @@ class SettingsFragment : Fragment() {
         if (oauthSession != null) {
             setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, false)
             viewLifecycleOwner.lifecycleScope.launch {
-                val fresh = CloudOAuthPkce.ensureFreshAccessToken(ctx, SyncProvider.GOOGLE_DRIVE)
-                if (_binding == null) return@launch
-                if (fresh == null) {
-                    setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
-                    openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
-                    return@launch
-                }
-                val res = runCatching {
-                    SyncBackupManager.syncToGoogleDrive(ctx, repository, fresh.accessToken, fresh.accountEmail)
-                }
-                if (_binding == null) return@launch
-                setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
-                res.onSuccess { r ->
-                    refreshSyncStatuses()
-                    Snackbar.make(binding.root, "Synced ${r.sessionCount} sessions to Google Drive", Snackbar.LENGTH_SHORT).show()
-                }.onFailure {
-                    openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
+                when (val refreshRes = CloudOAuthPkce.ensureFreshSessionResult(ctx, SyncProvider.GOOGLE_DRIVE)) {
+                    is TokenRefreshResult.Success -> {
+                        val fresh = refreshRes.session
+                        val res = runCatching {
+                            SyncBackupManager.syncToGoogleDrive(ctx, repository, fresh.accessToken, fresh.accountEmail)
+                        }
+                        if (_binding == null) return@launch
+                        setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
+                        res.onSuccess { r ->
+                            refreshSyncStatuses()
+                            Snackbar.make(binding.root, "Synced ${r.sessionCount} sessions to Google Drive", Snackbar.LENGTH_SHORT).show()
+                        }.onFailure {
+                            openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
+                        }
+                    }
+                    is TokenRefreshResult.TransientError -> {
+                        if (_binding == null) return@launch
+                        setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
+                        Snackbar.make(binding.root, refreshRes.reason, Snackbar.LENGTH_LONG).show()
+                    }
+                    is TokenRefreshResult.Revoked, TokenRefreshResult.MissingSession -> {
+                        if (_binding == null) return@launch
+                        setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
+                        openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
+                    }
                 }
             }
             return
@@ -580,35 +590,50 @@ class SettingsFragment : Fragment() {
 
         setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, false)
         viewLifecycleOwner.lifecycleScope.launch {
-            val tokenResult = PhoneAccountDiscovery.acquireGoogleDriveToken(ctx, selectedAccount.name)
+            val initialTokenResult = PhoneAccountDiscovery.acquireGoogleDriveToken(ctx, selectedAccount.name)
             if (_binding == null) return@launch
-            when (tokenResult) {
-                is DeviceTokenResult.Success -> {
-                    val outcome = runCatching {
-                        SyncBackupManager.syncToGoogleDrive(
-                            ctx,
-                            repository,
-                            tokenResult.accessToken,
-                            selectedAccount.name
-                        )
-                    }
-                    if (_binding == null) return@launch
-                    setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
-                    outcome.onSuccess { result ->
-                        refreshSyncStatuses()
-                        Snackbar.make(
-                            binding.root,
-                            "Synced ${result.sessionCount} sessions to Google Drive (${selectedAccount.name})",
-                            Snackbar.LENGTH_LONG
-                        ).show()
-                    }.onFailure {
-                        openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
+            if (initialTokenResult is DeviceTokenResult.Success) {
+                var outcome = runCatching {
+                    SyncBackupManager.syncToGoogleDrive(
+                        ctx,
+                        repository,
+                        initialTokenResult.accessToken,
+                        selectedAccount.name
+                    )
+                }
+                if (outcome.exceptionOrNull() is CloudUnauthorizedException) {
+                    PhoneAccountDiscovery.invalidateGoogleDriveToken(ctx, initialTokenResult.accessToken)
+                    val retriedTokenResult = PhoneAccountDiscovery.acquireGoogleDriveToken(
+                        ctx,
+                        selectedAccount.name,
+                        invalidateExistingToken = true
+                    )
+                    if (retriedTokenResult is DeviceTokenResult.Success) {
+                        outcome = runCatching {
+                            SyncBackupManager.syncToGoogleDrive(
+                                ctx,
+                                repository,
+                                retriedTokenResult.accessToken,
+                                selectedAccount.name
+                            )
+                        }
                     }
                 }
-                else -> {
-                    setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
+                if (_binding == null) return@launch
+                setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
+                outcome.onSuccess { result ->
+                    refreshSyncStatuses()
+                    Snackbar.make(
+                        binding.root,
+                        "Synced ${result.sessionCount} sessions to Google Drive (${selectedAccount.name})",
+                        Snackbar.LENGTH_LONG
+                    ).show()
+                }.onFailure {
                     openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
                 }
+            } else {
+                setSyncButtonEnabled(SyncProvider.GOOGLE_DRIVE, true)
+                openCloudSyncSheet(SyncProvider.GOOGLE_DRIVE, CloudSyncBottomSheet.Mode.SYNC)
             }
         }
     }

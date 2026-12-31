@@ -2,6 +2,8 @@ package com.batterytracker.ui.settings
 
 import android.accounts.AccountManager
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -16,6 +18,7 @@ import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.databinding.BottomSheetCloudSyncBinding
 import com.batterytracker.databinding.ItemCloudAccountBinding
 import com.batterytracker.sync.CloudOAuthPkce
+import com.batterytracker.sync.CloudPermissionException
 import com.batterytracker.sync.CloudUnauthorizedException
 import com.batterytracker.sync.DeviceCloudAccount
 import com.batterytracker.sync.DeviceTokenResult
@@ -23,12 +26,16 @@ import com.batterytracker.sync.OneDriveApiClient
 import com.batterytracker.sync.PhoneAccountDiscovery
 import com.batterytracker.sync.SyncBackupManager
 import com.batterytracker.sync.SyncProvider
+import com.batterytracker.sync.TokenErrorKind
+import com.batterytracker.sync.TokenRefreshResult
 import com.batterytracker.utils.MotionUtils
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * In-app Bottom Sheet for Google Drive and Microsoft OneDrive Cloud Sync / Restore.
@@ -47,6 +54,7 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
     private lateinit var repository: ChargeRepository
 
     private var pendingConsentEmail: String = ""
+    private var accountsBeforeSystemAdd: Set<String> = emptySet()
 
     private val chooseAccountLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -67,6 +75,8 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
                 }
                 return@registerForActivityResult
             }
+        } else {
+            showStatusMessage("${provider.displayName} account selection cancelled.")
         }
         refreshUi()
     }
@@ -80,8 +90,9 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
         if (result.resultCode == Activity.RESULT_OK && accountEmail.isNotBlank()) {
             executeGoogleDriveOperation(accountEmail)
         } else {
+            PhoneAccountDiscovery.clearVerifiedAccount(requireContext(), SyncProvider.GOOGLE_DRIVE)
             setBusy(false)
-            showStatusMessage("Google Drive authorization was cancelled.")
+            showStatusMessage("Google Drive permission was cancelled or denied.")
         }
     }
 
@@ -89,7 +100,22 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
         ActivityResultContracts.StartActivityForResult()
     ) {
         if (!isAdded) return@registerForActivityResult
+        val ctx = requireContext()
+        val after = PhoneAccountDiscovery.getDeviceAccounts(ctx, provider)
+        val newlyAdded = after.firstOrNull { it.name !in accountsBeforeSystemAdd }
+        accountsBeforeSystemAdd = emptySet()
+        if (newlyAdded != null) {
+            PhoneAccountDiscovery.saveSelectedAccount(ctx, provider, newlyAdded)
+            refreshUi()
+            if (provider == SyncProvider.GOOGLE_DRIVE) {
+                executeGoogleDriveOperation(newlyAdded.name)
+                return@registerForActivityResult
+            }
+        }
         refreshUi()
+        if (provider == SyncProvider.GOOGLE_DRIVE && newlyAdded == null) {
+            showStatusMessage("No new Google account added. Pick an existing account below if available.")
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,7 +138,12 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val db = ChargeDatabase.getInstance(requireContext())
-        repository = ChargeRepository(db.chargeSessionDao(), db.chargeTelemetryDao())
+        repository = ChargeRepository(
+            db.chargeSessionDao(),
+            db.chargeTelemetryDao(),
+            db.batteryUsageDao(),
+            db
+        )
 
         childFragmentManager.setFragmentResultListener(
             CloudOAuthDialogFragment.RESULT_KEY_OAUTH,
@@ -153,8 +184,10 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
         }
 
         binding.tvOauthConfigHint.text = if (isGoogle) {
-            "Optional: Android uses signed-in phone Google accounts via Google Play Services first. " +
-                "You can also enter a Google Cloud OAuth Client ID for web-based OAuth."
+            val sha1 = PhoneAccountDiscovery.getApkSigningSha1(requireContext()) ?: "unknown"
+            "Google Drive uses signed-in phone Google accounts via Google Play Services " +
+                "(package: ${requireContext().packageName}, SHA-1: $sha1). " +
+                "Optionally set a Desktop/Native Google OAuth Client ID below for system-browser PKCE fallback."
         } else {
             "OneDrive Graph API requires a Microsoft Azure App Registration Client ID " +
                 "(Mobile/Desktop redirect: ${CloudOAuthPkce.REDIRECT_URI})."
@@ -203,6 +236,7 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
 
         val oauthSession = CloudOAuthPkce.getSession(ctx, provider)
         val selectedAccount = PhoneAccountDiscovery.getSelectedAccount(ctx, provider)
+        val verifiedEmail = PhoneAccountDiscovery.getVerifiedEmail(ctx, provider)
         val phoneAccounts = PhoneAccountDiscovery.getDeviceAccounts(ctx, provider)
 
         val effectiveEmail = oauthSession?.accountEmail?.takeIf { it.isNotBlank() }
@@ -214,16 +248,29 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
         }
 
         val lastSync = SyncBackupManager.getLastSyncTime(ctx, provider)
+        val isVerifiedConnection = oauthSession != null ||
+            (!verifiedEmail.isNullOrBlank() && verifiedEmail.equals(effectiveEmail, ignoreCase = true)) ||
+            (lastSync > 0L && !effectiveEmail.isNullOrBlank())
+
         b.btnCloudSignOut.visibility =
             if (oauthSession != null || selectedAccount != null) View.VISIBLE else View.GONE
 
-        b.tvCloudStatusDetail.text = buildStatusSummary(oauthSession?.accountEmail, selectedAccount?.name, phoneAccounts.size, lastSync)
+        b.tvCloudStatusDetail.text = buildStatusSummary(
+            oauthEmail = oauthSession?.accountEmail,
+            selectedEmail = selectedAccount?.name,
+            verifiedEmail = verifiedEmail,
+            visibleCount = phoneAccounts.size,
+            lastSyncMs = lastSync
+        )
 
         b.btnCloudPrimaryAction.text = when {
-            mode == Mode.RESTORE && effectiveEmail != null ->
+            mode == Mode.RESTORE && isVerifiedConnection && effectiveEmail != null ->
                 "Restore from ${provider.displayName} ($effectiveEmail)"
+            mode == Mode.RESTORE && effectiveEmail != null ->
+                "Authorize & Restore ($effectiveEmail)"
             mode == Mode.RESTORE -> "Connect & Restore from ${provider.displayName}"
-            effectiveEmail != null -> "Sync Now ($effectiveEmail)"
+            isVerifiedConnection && effectiveEmail != null -> "Sync Now ($effectiveEmail)"
+            effectiveEmail != null -> "Authorize Drive & Sync ($effectiveEmail)"
             else -> "Sign in & Sync to ${provider.displayName}"
         }
 
@@ -239,16 +286,19 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
     private fun buildStatusSummary(
         oauthEmail: String?,
         selectedEmail: String?,
+        verifiedEmail: String?,
         visibleCount: Int,
         lastSyncMs: Long
     ): String {
-        val activeEmail = oauthEmail?.takeIf { it.isNotBlank() } ?: selectedEmail
         val syncNote = if (lastSyncMs > 0L) " • ${SyncBackupManager.formatLastSync(lastSyncMs)}" else ""
         return when {
             !oauthEmail.isNullOrBlank() -> "Signed in as $oauthEmail$syncNote"
-            !selectedEmail.isNullOrBlank() -> "Phone account: $selectedEmail$syncNote"
+            !verifiedEmail.isNullOrBlank() && verifiedEmail.equals(selectedEmail, ignoreCase = true) ->
+                "Connected: $verifiedEmail$syncNote"
+            !selectedEmail.isNullOrBlank() ->
+                "Selected account: $selectedEmail$syncNote • Drive permission needed on sync"
             visibleCount > 0 -> "$visibleCount ${provider.displayName} account(s) found on phone — tap one below"
-            else -> "No ${provider.displayName} account linked yet. Pick an account on your phone or sign in."
+            else -> "No ${provider.displayName} account linked yet. Pick an account on your phone or add one."
         }
     }
 
@@ -333,26 +383,91 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
 
     private fun launchGoogleSignInOrAddAccount() {
         val ctx = requireContext()
-        val clientId = CloudOAuthPkce.getConfiguredClientId(ctx, SyncProvider.GOOGLE_DRIVE)
+        val hasPlayServices = PhoneAccountDiscovery.hasProviderAuthenticator(ctx, SyncProvider.GOOGLE_DRIVE)
         val addIntent = PhoneAccountDiscovery.buildAddSystemAccountIntent(ctx, SyncProvider.GOOGLE_DRIVE)
-        when {
-            clientId.isNotBlank() -> {
-                val verifier = CloudOAuthPkce.generateCodeVerifier()
-                val challenge = CloudOAuthPkce.generateCodeChallenge(verifier)
-                val url = CloudOAuthPkce.buildAuthorizeUrl(
-                    provider = SyncProvider.GOOGLE_DRIVE,
-                    clientId = clientId,
-                    codeChallenge = challenge
+        val clientId = CloudOAuthPkce.getConfiguredClientId(ctx, SyncProvider.GOOGLE_DRIVE)
+
+        if (hasPlayServices && addIntent != null) {
+            accountsBeforeSystemAdd = PhoneAccountDiscovery.getDeviceAccounts(ctx, SyncProvider.GOOGLE_DRIVE)
+                .map { it.name }
+                .toSet()
+            addAccountLauncher.launch(addIntent)
+            return
+        }
+
+        if (clientId.isNotBlank()) {
+            launchGoogleExternalBrowserPkce(clientId)
+            return
+        }
+
+        if (!hasPlayServices) {
+            binding.llOauthConfig.visibility = View.VISIBLE
+            showStatusMessage(
+                "Google Play Services is unavailable or disabled on this device. Install Google Play Services or enter a Google Desktop OAuth Client ID below."
+            )
+        } else {
+            launchPhoneAccountPicker()
+        }
+    }
+
+    private fun launchGoogleExternalBrowserPkce(clientId: String) {
+        val ctx = requireContext()
+        setBusy(true, "Opening Google sign-in in system browser...")
+        viewLifecycleOwner.lifecycleScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching {
+                    CloudOAuthPkce.LoopbackOAuthReceiver().use { receiver ->
+                        val verifier = CloudOAuthPkce.generateCodeVerifier()
+                        val challenge = CloudOAuthPkce.generateCodeChallenge(verifier)
+                        val state = CloudOAuthPkce.generateState()
+                        val hint = PhoneAccountDiscovery.getSelectedAccount(ctx, SyncProvider.GOOGLE_DRIVE)?.name
+                        val authUrl = CloudOAuthPkce.buildAuthorizeUrl(
+                            provider = SyncProvider.GOOGLE_DRIVE,
+                            clientId = clientId,
+                            codeChallenge = challenge,
+                            loginHint = hint,
+                            redirectUri = receiver.redirectUri,
+                            state = state
+                        )
+                        val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)).apply {
+                            addCategory(Intent.CATEGORY_BROWSABLE)
+                        }
+                        withContext(Dispatchers.Main) {
+                            startActivity(browserIntent)
+                        }
+                        val redirectUrl = receiver.awaitRedirectUrl()
+                        val code = CloudOAuthPkce.extractAuthCodeFromRedirect(
+                            url = redirectUrl,
+                            expectedRedirectUri = receiver.redirectUri,
+                            expectedState = state
+                        )?.getOrThrow()
+                            ?: throw IllegalStateException("Google sign-in did not complete.")
+                        CloudOAuthPkce.exchangeAuthCode(
+                            context = ctx,
+                            provider = SyncProvider.GOOGLE_DRIVE,
+                            clientId = clientId,
+                            code = code,
+                            codeVerifier = verifier,
+                            redirectUri = receiver.redirectUri
+                        )
+                    }
+                }
+            }
+            if (_binding == null) return@launch
+            outcome.onSuccess { session ->
+                if (session.accountEmail.isNotBlank()) {
+                    PhoneAccountDiscovery.markAccountVerified(ctx, SyncProvider.GOOGLE_DRIVE, session.accountEmail)
+                }
+                refreshUi()
+                performDirectDriveTransfer(
+                    accessToken = session.accessToken,
+                    accountEmail = session.accountEmail,
+                    usedPkceSession = true,
+                    allowAuthRetry = true
                 )
-                CloudOAuthDialogFragment.newInstance(SyncProvider.GOOGLE_DRIVE, url, verifier, clientId)
-                    .show(childFragmentManager, "oauth_dialog")
-            }
-            addIntent != null -> {
-                addAccountLauncher.launch(addIntent)
-            }
-            else -> {
-                binding.llOauthConfig.visibility = View.VISIBLE
-                showStatusMessage("No Google account service found on this phone. Add a Google OAuth Client ID below or sign into Google on the device.")
+            }.onFailure { err ->
+                setBusy(false)
+                showStatusMessage("Google sign-in failed: ${err.localizedMessage ?: "cancelled or blocked"}")
             }
         }
     }
@@ -416,11 +531,18 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
         }
     }
 
-    private fun executeGoogleDriveOperation(accountEmail: String) {
+    private fun executeGoogleDriveOperation(
+        accountEmail: String,
+        invalidateExistingToken: Boolean = false
+    ) {
         val ctx = requireContext()
         setBusy(true, "Connecting to Google Drive ($accountEmail)...")
         viewLifecycleOwner.lifecycleScope.launch {
-            val tokenResult = PhoneAccountDiscovery.acquireGoogleDriveToken(ctx, accountEmail)
+            val tokenResult = PhoneAccountDiscovery.acquireGoogleDriveToken(
+                context = ctx,
+                accountName = accountEmail,
+                invalidateExistingToken = invalidateExistingToken
+            )
             if (_binding == null) return@launch
 
             when (tokenResult) {
@@ -431,20 +553,23 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
                 }
                 is DeviceTokenResult.Unavailable -> {
                     setBusy(false)
-                    if (tokenResult.isUnregisteredApp) {
+                    if (tokenResult.kind == TokenErrorKind.UNREGISTERED_APP) {
                         binding.llOauthConfig.visibility = View.VISIBLE
+                        val sha1 = PhoneAccountDiscovery.getApkSigningSha1(ctx) ?: "unknown"
+                        showStatusMessage(
+                            "Google Cloud Android OAuth client missing/mismatched for package '${ctx.packageName}' (SHA-1: $sha1). Register it in Google Cloud Console."
+                        )
+                    } else {
+                        showStatusMessage(tokenResult.reason)
                     }
-                    showStatusMessage(
-                        if (tokenResult.isUnregisteredApp) {
-                            "Google Drive API OAuth client is not registered for this APK signing certificate yet. " +
-                                "Register Android OAuth for '${ctx.packageName}' in Google Cloud Console or add a Client ID below."
-                        } else {
-                            tokenResult.reason
-                        }
-                    )
                 }
                 is DeviceTokenResult.Success -> {
-                    performDirectDriveTransfer(tokenResult.accessToken, accountEmail)
+                    performDirectDriveTransfer(
+                        accessToken = tokenResult.accessToken,
+                        accountEmail = accountEmail,
+                        usedPkceSession = false,
+                        allowAuthRetry = !invalidateExistingToken
+                    )
                 }
             }
         }
@@ -452,33 +577,87 @@ class CloudSyncBottomSheet : BottomSheetDialogFragment() {
 
     private fun executeOAuthCloudOperation(accountEmail: String) {
         val ctx = requireContext()
-        setBusy(true, if (mode == Mode.RESTORE) "Downloading from ${provider.displayName}..." else "Uploading to ${provider.displayName}...")
+        setBusy(true, if (mode == Mode.RESTORE) "Checking ${provider.displayName} session..." else "Checking ${provider.displayName} session...")
         viewLifecycleOwner.lifecycleScope.launch {
-            val session = CloudOAuthPkce.ensureFreshAccessToken(ctx, provider)
-            if (_binding == null) return@launch
-            if (session == null) {
-                CloudOAuthPkce.clearSession(ctx, provider)
-                setBusy(false)
-                refreshUi()
-                showStatusMessage("${provider.displayName} session expired — please sign in again.")
-                return@launch
-            }
-            if (provider == SyncProvider.GOOGLE_DRIVE) {
-                performDirectDriveTransfer(session.accessToken, session.accountEmail.ifBlank { accountEmail })
-            } else {
-                performDirectOneDriveTransfer(session.accessToken, session.accountEmail.ifBlank { accountEmail })
+            when (val refreshResult = CloudOAuthPkce.ensureFreshSessionResult(ctx, provider)) {
+                is TokenRefreshResult.Success -> {
+                    val session = refreshResult.session
+                    if (_binding == null) return@launch
+                    val email = session.accountEmail.ifBlank { accountEmail }
+                    if (provider == SyncProvider.GOOGLE_DRIVE) {
+                        performDirectDriveTransfer(
+                            accessToken = session.accessToken,
+                            accountEmail = email,
+                            usedPkceSession = true,
+                            allowAuthRetry = true
+                        )
+                    } else {
+                        performDirectOneDriveTransfer(session.accessToken, email)
+                    }
+                }
+                is TokenRefreshResult.TransientError -> {
+                    if (_binding == null) return@launch
+                    setBusy(false)
+                    showStatusMessage("${refreshResult.reason}. Check your connection and try again.")
+                }
+                is TokenRefreshResult.Revoked, TokenRefreshResult.MissingSession -> {
+                    if (_binding == null) return@launch
+                    CloudOAuthPkce.clearSession(ctx, provider)
+                    PhoneAccountDiscovery.clearVerifiedAccount(ctx, provider)
+                    setBusy(false)
+                    refreshUi()
+                    showStatusMessage("${provider.displayName} session expired or was revoked — please sign in again.")
+                }
             }
         }
     }
 
-    private suspend fun performDirectDriveTransfer(accessToken: String, accountEmail: String) {
+    private suspend fun performDirectDriveTransfer(
+        accessToken: String,
+        accountEmail: String,
+        usedPkceSession: Boolean = false,
+        allowAuthRetry: Boolean = true
+    ) {
         val ctx = context ?: return
+        val progressCb: (String) -> Unit = { stepMsg ->
+            binding.root.post {
+                if (_binding != null) {
+                    setBusy(true, stepMsg)
+                }
+            }
+        }
         val outcome = runCatching {
             if (mode == Mode.RESTORE) {
-                SyncBackupManager.restoreFromGoogleDrive(accessToken, repository)
+                SyncBackupManager.restoreFromGoogleDrive(accessToken, repository, progressCb)
             } else {
-                SyncBackupManager.syncToGoogleDrive(ctx, repository, accessToken, accountEmail)
+                SyncBackupManager.syncToGoogleDrive(ctx, repository, accessToken, accountEmail, progressCb)
             }
+        }
+        val err = outcome.exceptionOrNull()
+        if (err is CloudUnauthorizedException && allowAuthRetry) {
+            if (usedPkceSession) {
+                val refreshed = CloudOAuthPkce.ensureFreshSessionResult(ctx, SyncProvider.GOOGLE_DRIVE, forceRefresh = true)
+                if (_binding == null) return
+                if (refreshed is TokenRefreshResult.Success) {
+                    performDirectDriveTransfer(
+                        accessToken = refreshed.session.accessToken,
+                        accountEmail = refreshed.session.accountEmail.ifBlank { accountEmail },
+                        usedPkceSession = true,
+                        allowAuthRetry = false
+                    )
+                    return
+                }
+            } else if (accountEmail.isNotBlank()) {
+                PhoneAccountDiscovery.invalidateGoogleDriveToken(ctx, accessToken)
+                PhoneAccountDiscovery.clearVerifiedAccount(ctx, SyncProvider.GOOGLE_DRIVE)
+                if (_binding == null) return
+                executeGoogleDriveOperation(accountEmail, invalidateExistingToken = true)
+                return
+            }
+        }
+        if (err is CloudPermissionException && err.needsReconsent) {
+            PhoneAccountDiscovery.invalidateGoogleDriveToken(ctx, accessToken)
+            PhoneAccountDiscovery.clearVerifiedAccount(ctx, SyncProvider.GOOGLE_DRIVE)
         }
         handleTransferOutcome(outcome, accountEmail)
     }
