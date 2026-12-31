@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Android Screen Saver (DreamService) rendering BatteryTracker's pure #000000 AMOLED
- * Charging Always-On Display while docked or charging.
+ * Charging Always-On Display while docked or charging. Auto-finishes on charger disconnect.
  */
 class BatteryAodDreamService : DreamService() {
 
@@ -32,10 +32,23 @@ class BatteryAodDreamService : DreamService() {
     private var tickJob: Job? = null
     private var receiverRegistered = false
     private var activeStartMs = 0L
+    private var hadChargingInDream = false
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_POWER_DISCONNECTED) {
+                if (hadChargingInDream) {
+                    finish()
+                    return
+                }
+            }
             val telemetry = ChargingTechDetector.readLiveTelemetry(applicationContext, intent)
+            if (telemetry.isCharging) {
+                hadChargingInDream = true
+            } else if (hadChargingInDream) {
+                finish()
+                return
+            }
             aodView?.updateTelemetry(telemetry, activeStartMs)
         }
     }
@@ -46,15 +59,24 @@ class BatteryAodDreamService : DreamService() {
         isFullscreen = true
         isScreenBright = false
 
-        val view = BatteryAodView(this)
+        val view = BatteryAodView(this).apply {
+            isClickable = true
+            isFocusable = true
+        }
         val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                aodView?.flashExitHint()
+                return true
+            }
+
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 finish()
                 return true
             }
         })
-        view.setOnTouchListener { _, event ->
+        view.setOnTouchListener { v, event ->
             detector.onTouchEvent(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP) v.performClick()
             true
         }
         aodView = view
@@ -63,12 +85,17 @@ class BatteryAodDreamService : DreamService() {
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
+        hadChargingInDream = false
         aodView?.startPixelShift()
 
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }
         ContextCompat.registerReceiver(
             this,
             batteryReceiver,
-            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            filter,
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         receiverRegistered = true
@@ -85,6 +112,7 @@ class BatteryAodDreamService : DreamService() {
                     }.getOrDefault(0L)
                 }
                 val t = ChargingTechDetector.readLiveTelemetry(applicationContext)
+                if (t.isCharging) hadChargingInDream = true
                 aodView?.updateTelemetry(t, activeStartMs)
                 delay(5_000L)
             }
@@ -93,6 +121,7 @@ class BatteryAodDreamService : DreamService() {
 
     override fun onDreamingStopped() {
         tickJob?.cancel()
+        tickJob = null
         aodView?.stopPixelShift()
         if (receiverRegistered) {
             runCatching { unregisterReceiver(batteryReceiver) }

@@ -18,6 +18,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <application
         android:name=".BatteryTrackerApp"
@@ -95,10 +96,14 @@
 
         <activity
             android:name=".ui.aod.ChargingAodActivity"
+            android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:launchMode="singleInstance"
+            android:screenOrientation="portrait"
             android:showOnLockScreen="true"
-            android:theme="@style/Theme.BatteryTracker" />
+            android:taskAffinity="com.batterytracker.aod"
+            android:theme="@style/Theme.BatteryTracker.Splash"
+            android:turnScreenOn="true" />
 
         <service
             android:name=".service.BatteryAodDreamService"

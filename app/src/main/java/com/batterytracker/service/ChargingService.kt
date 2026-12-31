@@ -1,5 +1,6 @@
 package com.batterytracker.service
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -28,6 +29,7 @@ import com.batterytracker.data.db.DischargeSample
 import com.batterytracker.data.repository.BatterySessionReconciler
 import com.batterytracker.data.repository.ChargeRepository
 import com.batterytracker.ui.MainActivity
+import com.batterytracker.ui.aod.ChargingAodActivity
 import com.batterytracker.utils.BatteryHealthEngine
 import com.batterytracker.utils.BatteryMonitorPrefs
 import com.batterytracker.utils.BatteryStatusIconFactory
@@ -80,6 +82,7 @@ class ChargingService : Service() {
     private var quietNotificationShown: Boolean = false
     private var lastKnownChargingState: Boolean? = null
     private var lastPlugPopupMs: Long = 0L
+    private var lastAodLaunchMs: Long = 0L
 
     private val liveMonitorReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -98,6 +101,7 @@ class ChargingService : Service() {
                         withContext(Dispatchers.Main) {
                             updateMonitorNotification(t)
                             triggerPlugInDynamicIsland(t)
+                            maybeLaunchChargingAod(t, forceFromPlugEvent = true)
                         }
                         BatteryWidgetUpdater.updateNow(applicationContext, t)
                     }
@@ -109,8 +113,12 @@ class ChargingService : Service() {
                         BatterySessionReconciler.finalizeChargingAndStartDischarge(applicationContext)
                         clearLocalChargeVars()
                         lastKnownChargingState = false
+                        // Reset plug-in debouncers so an immediate replug always re-triggers AOD & Dynamic Island
+                        lastPlugPopupMs = 0L
+                        lastAodLaunchMs = 0L
                         withContext(Dispatchers.Main) {
                             cancelPlugInDynamicPopup()
+                            cancelChargingAodLaunchNotification()
                             updateMonitorNotification(t)
                         }
                         BatteryWidgetUpdater.updateNow(applicationContext, t)
@@ -223,6 +231,7 @@ class ChargingService : Service() {
                         updateMonitorNotification(t)
                         if (triggerPlugPopup && t.isCharging) {
                             triggerPlugInDynamicIsland(t)
+                            maybeLaunchChargingAod(t, forceFromPlugEvent = true)
                         }
                     }
                     BatteryWidgetUpdater.updateNow(applicationContext, t)
@@ -272,11 +281,17 @@ class ChargingService : Service() {
             recordDischargeSampleIfNeeded(telemetry, force = false)
         }
 
+        if (!telemetry.isCharging) {
+            lastPlugPopupMs = 0L
+            lastAodLaunchMs = 0L
+        }
+
         checkAlerts(telemetry)
         withContext(Dispatchers.Main) {
             updateMonitorNotification(telemetry)
             if (transitionedToCharging) {
                 triggerPlugInDynamicIsland(telemetry)
+                maybeLaunchChargingAod(telemetry, forceFromPlugEvent = false)
             }
         }
         BatteryWidgetUpdater.updateNow(applicationContext, telemetry)
@@ -588,6 +603,11 @@ class ChargingService : Service() {
     }
 
     private fun triggerPlugInDynamicIsland(telemetry: LivePowerTelemetry, force: Boolean = false) {
+        if (!force && (ChargingAodActivity.isCurrentlyVisible ||
+                (telemetry.isCharging && BatteryMonitorPrefs.isAutoLaunchChargingAodEnabled(applicationContext)))
+        ) {
+            return
+        }
         val now = System.currentTimeMillis()
         if (!force && (now - lastPlugPopupMs) < 6_000L) return
         lastPlugPopupMs = now
@@ -636,6 +656,65 @@ class ChargingService : Service() {
         val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         mgr.cancel(BatteryTrackerApp.PLUG_POPUP_NOTIFICATION_ID)
         DynamicChargingOverlay.dismiss(applicationContext)
+    }
+
+    private fun cancelChargingAodLaunchNotification() {
+        val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        mgr.cancel(BatteryTrackerApp.AOD_LAUNCH_NOTIFICATION_ID)
+    }
+
+    private fun maybeLaunchChargingAod(telemetry: LivePowerTelemetry, forceFromPlugEvent: Boolean) {
+        if (!telemetry.isCharging) return
+        if (!ThemeManager.isAutoTrackEnabled(applicationContext)) return
+        if (!BatteryMonitorPrefs.isAutoLaunchChargingAodEnabled(applicationContext)) return
+
+        val now = System.currentTimeMillis()
+        if (!forceFromPlugEvent && (now - lastAodLaunchMs) < 5_000L) return
+        if (forceFromPlugEvent && (now - lastAodLaunchMs) < 1_500L) return
+        lastAodLaunchMs = now
+
+        val aodIntent = Intent(applicationContext, ChargingAodActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            )
+            putExtra(ChargingAodActivity.EXTRA_AUTO_LAUNCHED, true)
+        }
+
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val lockedOrAsleep = !pm.isInteractive || km.isKeyguardLocked
+        val hasOverlayBalExemption = DynamicChargingOverlay.canDrawOverlays(applicationContext)
+
+        if (hasOverlayBalExemption || !lockedOrAsleep) {
+            runCatching { startActivity(aodIntent) }
+        }
+
+        // Also issue lockscreen fullScreenIntent fallback when locked/asleep or without overlay BAL exemption
+        if (lockedOrAsleep || !hasOverlayBalExemption) {
+            val pending = PendingIntent.getActivity(
+                applicationContext,
+                305,
+                aodIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val tech = ChargingTechDetector.detectActiveProtocol(telemetry)
+            val aodNote = NotificationCompat.Builder(this, BatteryTrackerApp.PLUG_POPUP_CHANNEL_ID)
+                .setSmallIcon(resolveSmallIcon(telemetry.batteryPercent, true))
+                .setContentTitle("Charging AOD • ${telemetry.batteryPercent}%")
+                .setContentText(tech.protocolName)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setFullScreenIntent(pending, true)
+                .setAutoCancel(true)
+                .setTimeoutAfter(4_000L)
+                .build()
+            val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            mgr.notify(BatteryTrackerApp.AOD_LAUNCH_NOTIFICATION_ID, aodNote)
+        }
     }
 
     private fun buildAlertNotification(title: String, text: String): Notification {
