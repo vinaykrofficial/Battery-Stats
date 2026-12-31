@@ -10,3 +10,8 @@ app/build/
 /captures
 .externalNativeBuild
 .cxx
+signing.properties
+keystore/
+*.jks
+*.keystore
+*.p12

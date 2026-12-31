@@ -1,7 +1,46 @@
+import java.io.File
+import org.gradle.api.GradleException
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
+}
+
+val releaseStorePath: String? = System.getenv("ANDROID_KEYSTORE_PATH")
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+val releaseStorePassword: String? = System.getenv("KEYSTORE_PASSWORD")
+    ?.takeIf { it.isNotEmpty() }
+val releaseKeyAlias: String? = System.getenv("KEY_ALIAS")
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+val releaseKeyPassword: String? = System.getenv("KEY_PASSWORD")
+    ?.takeIf { it.isNotEmpty() }
+
+val releaseStoreFile: File? = releaseStorePath?.let { path ->
+    val candidate = File(path)
+    if (candidate.isAbsolute) candidate else rootProject.file(path)
+}?.takeIf { it.isFile }
+
+val hasReleaseSigning: Boolean = releaseStoreFile != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+
+gradle.taskGraph.whenReady {
+    val needsReleaseSigning = allTasks.any {
+        it.name.equals("assembleRelease", ignoreCase = true) ||
+            it.name.equals("bundleRelease", ignoreCase = true) ||
+            it.name.equals("packageRelease", ignoreCase = true) ||
+            it.name.equals("packageReleaseBundle", ignoreCase = true)
+    }
+    if (needsReleaseSigning && !hasReleaseSigning) {
+        throw GradleException(
+            "Release signing is not configured. Set ANDROID_KEYSTORE_PATH, " +
+                "KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD environment variables."
+        )
+    }
 }
 
 android {
@@ -12,8 +51,8 @@ android {
         applicationId = "com.batterytracker"
         minSdk = 26
         targetSdk = 34
-        versionCode = 22
-        versionName = "1.6.2"
+        versionCode = 23
+        versionName = "1.6.3"
 
         val gdriveClientId = providers.gradleProperty("GDRIVE_CLIENT_ID").orElse("").get()
         val onedriveClientId = providers.gradleProperty("ONEDRIVE_CLIENT_ID").orElse("").get()
@@ -21,10 +60,26 @@ android {
         buildConfigField("String", "ONEDRIVE_CLIENT_ID", "\"$onedriveClientId\"")
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {

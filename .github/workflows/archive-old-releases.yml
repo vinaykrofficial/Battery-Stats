@@ -47,7 +47,7 @@ jobs:
           mkdir -p /tmp/old_apks
 
           # Find all other releases except LATEST_TAG and 'archive'
-          OLD_TAGS=$(gh api "repos/$REPO/releases?per_page=100" --jq ".[] | select(.tag_name != \"$LATEST_TAG\" and .tag_name != \"archive\") | .tag_name")
+          OLD_TAGS=$(gh api "repos/$REPO/releases?per_page=100" --jq ".[] | select(.tag_name != \"$LATEST_TAG\" and .tag_name != \"archive\" and .tag_name != \"main-latest\") | .tag_name")
 
           for TAG in $OLD_TAGS; do
             echo "Archiving release $TAG..."
