@@ -114,108 +114,81 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Monthly Summary Card -->
+        <!-- Monthly charging summary -->
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:cardBackgroundColor="?attr/btBgCard"
-            app:cardCornerRadius="22dp"
-            app:cardElevation="0dp"
-            app:strokeColor="?attr/btStrokeSubtle"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
-
-                <TextView
-                    android:id="@+id/tv_month_summary_title"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="14dp"
-                    android:letterSpacing="0.08"
-                    android:text="THIS MONTH SUMMARY"
-                    android:textColor="?attr/btTextHint"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/tv_month_charges"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textColor="?attr/btTextPrimary"
-                            android:textSize="26sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="charges"
-                            android:textColor="?attr/btTextSecondary"
-                            android:textSize="12sp" />
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            app:cardBackgroundColor="?attr/btBgCard" app:cardCornerRadius="24dp"
+            app:cardElevation="0dp" app:strokeColor="?attr/btStrokeSubtle" app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="18dp">
+                <TextView android:id="@+id/tv_month_summary_title" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:letterSpacing="0.08" android:text="MONTHLY SUMMARY"
+                    android:textColor="?attr/btTextHint" android:textSize="11sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp" android:text="Charging activity"
+                    android:textColor="?attr/btTextPrimary" android:textSize="19sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp" android:text="Totals for the selected month"
+                    android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp" android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:orientation="vertical" android:paddingEnd="4dp">
+                        <TextView android:id="@+id/tv_month_charges" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:text="0" android:textColor="?attr/btTextPrimary"
+                            android:textSize="20sp" android:textStyle="bold" android:maxLines="2" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp" android:text="Sessions" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
                     </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/tv_month_added"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="+0%"
-                            android:textColor="?attr/btAccentGreen"
-                            android:textSize="26sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="total added"
-                            android:textColor="?attr/btTextSecondary"
-                            android:textSize="12sp" />
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:orientation="vertical" android:paddingEnd="4dp">
+                        <TextView android:id="@+id/tv_month_added" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:text="+0%" android:textColor="?attr/btAccentGreen"
+                            android:textSize="20sp" android:textStyle="bold" android:maxLines="2" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp" android:text="Added" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
                     </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:gravity="end"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/tv_month_duration"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0m"
-                            android:textColor="?attr/btAccentBlue"
-                            android:textSize="26sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="on charger"
-                            android:textColor="?attr/btTextSecondary"
-                            android:textSize="12sp" />
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:orientation="vertical" android:paddingEnd="4dp">
+                        <TextView android:id="@+id/tv_month_duration" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:text="0m" android:textColor="?attr/btAccentBlue"
+                            android:textSize="20sp" android:textStyle="bold" android:maxLines="2" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp" android:text="On charger" android:textColor="?attr/btTextSecondary" android:textSize="12sp" />
                     </LinearLayout>
+                </LinearLayout>
+                <View android:layout_width="match_parent" android:layout_height="1dp"
+                    android:layout_marginTop="16dp" android:layout_marginBottom="8dp" android:background="?attr/btStrokeSubtle" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="SESSION BREAKDOWN" android:letterSpacing="0.08" android:textSize="11sp"
+                    android:textStyle="bold" android:textColor="?attr/btTextHint" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:paddingTop="7dp" android:paddingBottom="7dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:text="Active charging days" android:textColor="?attr/btTextSecondary" android:textSize="14sp" />
+                    <TextView android:id="@+id/tv_month_active_days" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="—" android:textColor="?attr/btTextPrimary" android:textStyle="bold" android:textSize="14sp" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:paddingTop="7dp" android:paddingBottom="7dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:text="Average session time" android:textColor="?attr/btTextSecondary" android:textSize="14sp" />
+                    <TextView android:id="@+id/tv_month_avg_duration" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="—" android:textColor="?attr/btTextPrimary" android:textStyle="bold" android:textSize="14sp" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:paddingTop="7dp" android:paddingBottom="7dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:text="Average gain per session" android:textColor="?attr/btTextSecondary" android:textSize="14sp" />
+                    <TextView android:id="@+id/tv_month_avg_gain" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="—" android:textColor="?attr/btTextPrimary" android:textStyle="bold" android:textSize="14sp" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="horizontal" android:paddingTop="7dp" android:paddingBottom="7dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:text="Longest session" android:textColor="?attr/btTextSecondary" android:textSize="14sp" />
+                    <TextView android:id="@+id/tv_month_longest" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="—" android:textColor="?attr/btTextPrimary" android:textStyle="bold" android:textSize="14sp" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

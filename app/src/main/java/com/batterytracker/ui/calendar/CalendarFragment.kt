@@ -174,6 +174,18 @@ class CalendarFragment : Fragment() {
             binding.tvMonthCharges.text = sessions.size.toString()
             binding.tvMonthAdded.text = "+$totalAdded%"
             binding.tvMonthDuration.text = BatteryUtils.formatTotalDuration(totalDuration)
+            binding.tvMonthActiveDays.text = sessions.map { it.date }.distinct().size.toString()
+            val count = sessions.size
+            binding.tvMonthAvgDuration.text = if (count > 0) {
+                BatteryUtils.formatTotalDuration(totalDuration / count)
+            } else "—"
+            binding.tvMonthAvgGain.text = if (count > 0) {
+                String.format(java.util.Locale.getDefault(), "+%.1f%%", totalAdded.toDouble() / count)
+            } else "—"
+            val longest = sessions.maxOfOrNull { s ->
+                ((s.endTime ?: System.currentTimeMillis()) - s.startTime).coerceAtLeast(0L)
+            }
+            binding.tvMonthLongest.text = longest?.let { BatteryUtils.formatTotalDuration(it) } ?: "—"
         }
     }
 
