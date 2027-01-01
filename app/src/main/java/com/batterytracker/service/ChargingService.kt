@@ -132,7 +132,16 @@ class ChargingService : Service() {
                         if (!t.isCharging) {
                             recordDischargeSampleIfNeeded(t, force = true)
                         }
-                        withContext(Dispatchers.Main) { updateMonitorNotification(t) }
+                        withContext(Dispatchers.Main) {
+                            updateMonitorNotification(t)
+                            // A double tap dismisses only the current presentation.
+                            // Re-evaluate on the next screen-off while still charging.
+                            if (intent.action == Intent.ACTION_SCREEN_OFF &&
+                                t.isCharging && !ChargingAodActivity.isCurrentlyVisible
+                            ) {
+                                maybeLaunchChargingAod(t, forceFromPlugEvent = true)
+                            }
+                        }
                     }
                 }
                 Intent.ACTION_BATTERY_CHANGED -> {
