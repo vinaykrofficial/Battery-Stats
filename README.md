@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/batterytracker_logo_animated.gif" width="128" height="128" alt="BatteryTracker Animated Logo" />
+<img src="docs/batterytracker_logo_512.png" width="128" height="128" alt="BatteryTracker Logo" />
 
 # Battery Stats (`BatteryTracker`)
 
