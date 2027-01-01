@@ -1,5 +1,9 @@
 package com.batterytracker.ui.home
 
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.fragment.app.FragmentActivity
+import com.batterytracker.ui.session.ChargeSessionDetailSheet
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
@@ -46,6 +50,19 @@ class SessionAdapter : ListAdapter<ChargeSession, SessionAdapter.SessionViewHold
 
         fun bind(session: ChargeSession) {
             val context = binding.root.context
+            binding.root.setOnClickListener {
+                var current: Context? = context
+                while (current is ContextWrapper && current !is FragmentActivity) {
+                    current = current.baseContext
+                }
+                val activity = current as? FragmentActivity
+                val manager = activity?.supportFragmentManager
+                if (manager != null && !manager.isStateSaved &&
+                    manager.findFragmentByTag(ChargeSessionDetailSheet.TAG) == null
+                ) {
+                    ChargeSessionDetailSheet.newInstance(session.id).show(manager, ChargeSessionDetailSheet.TAG)
+                }
+            }
             binding.tvChargeType.text = session.chargeType
 
             if (session.endTime != null) {
