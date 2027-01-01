@@ -20,7 +20,7 @@ import com.batterytracker.utils.MotionUtils
 import com.batterytracker.utils.ThemeManager
 
 /**
- * Animated launch transition showing BatteryTracker's animated ECG + battery logo,
+ * Animated launch transition showing BatteryTracker's battery logo,
  * then morphing smoothly into MainActivity (or OnboardingActivity on first run).
  */
 @SuppressLint("CustomSplashScreen")
@@ -44,7 +44,7 @@ class SplashTransitionActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#182028"))
+            setBackgroundColor(Color.parseColor("#1E2E4E"))
         }
 
         val logoView = AnimatedBrandLogoView(this).apply {
