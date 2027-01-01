@@ -14,6 +14,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import com.batterytracker.R
 import com.batterytracker.data.db.ChargeDatabase
+import com.batterytracker.ui.session.ChargeSessionDetailSheet
 import com.batterytracker.data.db.ChargeSession
 import com.batterytracker.data.db.ChargeTelemetryPoint
 import com.batterytracker.data.repository.ChargeRepository
@@ -367,6 +368,15 @@ class GraphFragment : Fragment() {
             binding.tvSelectedSessionDetail.text =
                 "$dateLabel • $startStr → $endStr ($duration) • $pctStr"
 
+            binding.tvSelectedSessionDetail.setOnClickListener {
+                if (!childFragmentManager.isStateSaved &&
+                    childFragmentManager.findFragmentByTag(ChargeSessionDetailSheet.TAG) == null
+                ) {
+                    ChargeSessionDetailSheet.newInstance(session.id)
+                        .show(childFragmentManager, ChargeSessionDetailSheet.TAG)
+                }
+            }
+            binding.tvSelectedSessionDetail.contentDescription = "View selected session statistics"
             // Sync curve to this session's date & session
             sharedCalendarViewModel.selectDate(session.date, session.id)
         }
