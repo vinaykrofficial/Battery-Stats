@@ -7,6 +7,7 @@
 **Real-time charging protocols, cell health, discharge timelines, AOD telemetry & private cloud sync for Android.**
 
 [![Download Latest APK](https://img.shields.io/github/v/release/vinaykrofficial/Battery-Stats?label=Download%20APK&color=00A854&style=for-the-badge)](https://github.com/vinaykrofficial/Battery-Stats/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/vinaykrofficial/Battery-Stats/total?style=for-the-badge&label=Total%20Downloads&color=2962FF)](https://github.com/vinaykrofficial/Battery-Stats/releases)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-2962FF?style=for-the-badge)
 ![Target SDK 34](https://img.shields.io/badge/Target%20SDK-34-00A854?style=for-the-badge)
 ![No Ads / Unlocked](https://img.shields.io/badge/All%20Features-100%25%20Free-1A1D2B?style=for-the-badge)
@@ -44,17 +45,28 @@
 
 ## Screenshots
 
-| Onboarding Intro | Home (Charging) | Home (Discharging) | Power Dashboard |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/onboarding-intro.png" width="180" alt="Onboarding Intro"/> | <img src="docs/screenshots/home-light.png" width="180" alt="Home Charging"/> | <img src="docs/screenshots/home-discharging.png" width="180" alt="Home Discharging"/> | <img src="docs/screenshots/power-dashboard.png" width="180" alt="Power Dashboard"/> |
+Fresh captures of BatteryTracker running on an Android emulator. The screens show the app's light and dark themes with the emulator's available battery data.
 
-| Vitals & Discharge Curve | Cell Health & Habits | Connectivity & App Drain | Charge Curves & Sync |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/analytics.png" width="180" alt="Vitals and Discharge Curve"/> | <img src="docs/screenshots/analytics-health.png" width="180" alt="Cell Health and Care"/> | <img src="docs/screenshots/analytics-apps.png" width="180" alt="App Drain Icons"/> | <img src="docs/screenshots/curve-graph.png" width="180" alt="Charging Curve"/> |
+### Light mode
 
-| AOD & Safeguards | Monitor Settings | Cloud & Local Sync | Calendar Detail |
+| Home | Power | Calendar | Analytics | Settings |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/light/home.png" width="160" alt="Home in light mode" /> | <img src="docs/screenshots/light/power.png" width="160" alt="Power in light mode" /> | <img src="docs/screenshots/light/calendar.png" width="160" alt="Calendar in light mode" /> | <img src="docs/screenshots/light/analytics.png" width="160" alt="Analytics in light mode" /> | <img src="docs/screenshots/light/settings.png" width="160" alt="Settings in light mode" /> |
+
+### Dark mode
+
+| Home | Power | Calendar | Analytics | Settings |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/dark/home.png" width="160" alt="Home in dark mode" /> | <img src="docs/screenshots/dark/power.png" width="160" alt="Power in dark mode" /> | <img src="docs/screenshots/dark/calendar.png" width="160" alt="Calendar in dark mode" /> | <img src="docs/screenshots/dark/analytics.png" width="160" alt="Analytics in dark mode" /> | <img src="docs/screenshots/dark/settings.png" width="160" alt="Settings in dark mode" /> |
+
+<details>
+<summary>Additional screenshots</summary>
+
+| Onboarding | Charge curves | AOD settings | Sync settings |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/settings-aod.png" width="180" alt="AOD Selector"/> | <img src="docs/screenshots/settings-monitor.png" width="180" alt="Monitor Settings"/> | <img src="docs/screenshots/settings-sync.png" width="180" alt="Cloud Sync"/> | <img src="docs/screenshots/calendar-sheet.png" width="180" alt="Calendar Detail"/> |
+| <img src="docs/screenshots/onboarding-intro.png" width="160" alt="Onboarding" /> | <img src="docs/screenshots/curve-graph.png" width="160" alt="Charge curves" /> | <img src="docs/screenshots/settings-aod.png" width="160" alt="AOD settings" /> | <img src="docs/screenshots/settings-sync.png" width="160" alt="Sync settings" /> |
+
+</details>
 
 ---
 
